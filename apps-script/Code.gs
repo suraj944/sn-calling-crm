@@ -151,6 +151,7 @@ function act_(me, b) {
         case "requestRemove": return requestRemove_(me, b.code, b.reason);        // 11.28: Team Lead asks, Admin approves
         case "cancelRemoveReq": return cancelRemoveReq_(me, b.id);
         case "decideRemove": return decideRemove_(me, b.id, !!b.ok, b.note);
+        case "linkPayout": return linkPayout_(me, b.row, b.sr, b.cust, b.code);   // 11.29
         case "removeLogs": if (me.role !== "Admin") throw new Error("Only Admin can remove call logs"); return removeLogs_(me, b.ids || []);
         case "transferCase": return transferCase_(me, b.code, b.to, b.note);
         case "transferCases": return transferCases_(me, b.codes || [], b.to);   // Admin (caseTransfer) or the SM who filled the case, while it's still with them
@@ -334,7 +335,7 @@ function loadAll_(me) {
     connectors: connectorsFor_(me, emps),
     cpData: true,
     pagePerms: true,
-    leadForm: true, cpLead: true, meetLoc: true, keepLead: true, fwNoShared: true, phoneEdit: true, cpShared: true, pinView: true, sharedLoan: true, stageNew: true, cpFirm: true, cpFirms: cpFirms_(), removeReq: canAskRemove_(me) || me.role === "Admin", removeReqs: removeReqsFor_(me),   // 11.28: Team Lead asks Admin to remove a case · 11.27: CP firm drop-down from the "CP List" tab · 11.26: CP name (firm) + CP person name · 11.25: new case at its step; field SM leads = Own field work · 11.24: Lead Shared by sees their cases · 11.23: Admin sees PINs · 11.21: CP details when Lead Shared by = CP · 11.20: add a missing customer number in the case window · 11.19: no "Lead Shared by" for SM - Field work · 11.18: whoever fills the lead form can keep it until documents come · 11.17: Location in field work, CP in the lead form · 11.16: "SM - Field work" role and the "Fill the lead form" permission                                  // Admin can switch each tab on / off, incl. a person's own page tabs (11.15+)                                     // this server knows "CP data" contacts (11.13+)
+    leadForm: true, cpLead: true, meetLoc: true, keepLead: true, fwNoShared: true, phoneEdit: true, cpShared: true, pinView: true, sharedLoan: true, stageNew: true, cpFirm: true, cpFirms: cpFirms_(), removeReq: canAskRemove_(me) || me.role === "Admin", removeReqs: removeReqsFor_(me), payReg: payoutReg_(me),   // 11.29 ·   // 11.28: Team Lead asks Admin to remove a case · 11.27: CP firm drop-down from the "CP List" tab · 11.26: CP name (firm) + CP person name · 11.25: new case at its step; field SM leads = Own field work · 11.24: Lead Shared by sees their cases · 11.23: Admin sees PINs · 11.21: CP details when Lead Shared by = CP · 11.20: add a missing customer number in the case window · 11.19: no "Lead Shared by" for SM - Field work · 11.18: whoever fills the lead form can keep it until documents come · 11.17: Location in field work, CP in the lead form · 11.16: "SM - Field work" role and the "Fill the lead form" permission                                  // Admin can switch each tab on / off, incl. a person's own page tabs (11.15+)                                     // this server knows "CP data" contacts (11.13+)
     stages: true,                                     // case window can save login / sanction dates and amounts (11.14+)
     ...perfOut_(me, emps, allLogs),
     serverTime: now_()
@@ -1029,6 +1030,36 @@ function removeCase_(me, code, by) {
   rm.appendRow(row.concat(Array(Math.max(0, nc - row.length)).fill(""), [now_(), by || me.name]));
   sh.deleteRow(i + 2);
   return { saved: true, removed: code };
+}
+/* ---------------- 11.29: Payout Register (Suraj, 30 Nov) ----------------
+   The company's real disbursal + payout sheet (DSA, payout %, revenue, GST, TDS, payment received…) lives in the
+   "Payout Register" tab. The CRM only READS it, and only Admin gets it (it has revenue and bank account details). */
+function payoutReg_(me) {
+  if (!me || me.role !== "Admin") return null;
+  try {
+    const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName("Payout Register"); if (!sh) return null;
+    const lr = sh.getLastRow(), lc = sh.getLastColumn(); if (lr < 1 || lc < 1) return null;
+    const v = sh.getRange(1, 1, lr, lc).getDisplayValues(), h = v[0].map(x => String(x).replace(/\s+/g, " ").trim());
+    const rows = [], rn = [];
+    v.slice(1).forEach((r, i) => { if (r.some(x => String(x).trim() !== "")) { rows.push(r); rn.push(i + 2); } });
+    return { h: h, rows: rows, rn: rn };   // rn = sheet row number of each row (for linking)
+  } catch (e) { return null; }
+}
+// Admin links a Payout Register row to a CRM lead case: the code goes into the register's "CRM Lead Code" column
+// ("-" = checked, not in CRM; "" = remove the link). The row is checked by SR NO + customer before writing.
+function linkPayout_(me, row, sr, cust, code) {
+  if (!me || me.role !== "Admin") throw new Error("Only Admin can link payouts");
+  const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName("Payout Register"); if (!sh) throw new Error("Payout Register tab not found");
+  row = +row; if (!(row >= 2 && row <= sh.getLastRow())) throw new Error("Row not found – press Refresh");
+  const lc = sh.getLastColumn(), h = sh.getRange(1, 1, 1, lc).getDisplayValues()[0].map(x => String(x).replace(/\s+/g, " ").trim().toUpperCase());
+  const r = sh.getRange(row, 1, 1, lc).getDisplayValues()[0], iSr = h.indexOf("SR NO"), iC = h.indexOf("CUSTOMER NAME");
+  if ((iSr >= 0 && String(r[iSr]).trim() !== String(sr || "").trim()) || (iC >= 0 && String(r[iC]).trim() !== String(cust || "").trim())) throw new Error("The sheet changed – press Refresh and try again");
+  code = String(code || "").trim().toUpperCase();
+  if (code && code !== "-") { if (!/^SNFS-\d+$/.test(code)) throw new Error("Lead code looks like SNFS-123"); if (!caseRows_().some(x => String(x[C_["Unique Lead Code"]]).trim().toUpperCase() === code)) throw new Error(code + " is not in Lead Cases"); }
+  let col = h.indexOf("CRM LEAD CODE") + 1;
+  if (!col) { col = lc + 1; sh.getRange(1, col).setValue("CRM Lead Code"); }
+  sh.getRange(row, col).setValue(code === "-" ? "-" : code);
+  return { saved: true };
 }
 /* ---------------- 11.28: Team Lead asks to remove a case, Admin approves (Suraj, 28 Nov) ----------------
    "Remove Requests" tab: one row per request. The case is only removed when Admin clicks Approve
