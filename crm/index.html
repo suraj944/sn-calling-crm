@@ -979,30 +979,35 @@ if(!view.lsel)view.lsel=new Set();
 function aLeadsTab(){
   const f=view.lf,q=f.q.toLowerCase();
   const all=leadsIn(),moved=all.filter(l=>atLoan(caseOf(l.id)));
-  const list=all.filter(l=>!atLoan(caseOf(l.id))&&(f.who==="all"||(f.who==="none"?!l.assignedTo:l.assignedTo===f.who))&&(f.st==="all"||l.status===f.st)&&srch(q,[l.name,l.city],[l.phone]))
+  const base=all.filter(l=>!atLoan(caseOf(l.id))&&(f.who==="all"||(f.who==="none"?!l.assignedTo:l.assignedTo===f.who))&&(f.st==="all"||l.status===f.st)&&srch(q,[l.name,l.city],[l.phone]))
     .sort((a,b)=>(leadAt(b)||0)-(leadAt(a)||0));
-  let h=rangeBar();
+  /* Customers and CP connectors in separate tabs (Suraj, 30 Nov) */
+  const src=["cust","cp","all"].includes(f.src)?f.src:"cust",cpN=base.filter(l=>isCP(l)).length,custN=base.length-cpN;
+  const list=src==="all"?base:base.filter(l=>src==="cp"?isCP(l):!isCP(l)),who=src==="cp"?"CP":"customer";
+  const srcT=[["cust","👤","Customers","Interested in a loan – lead form / lead case",custN],["cp","🤝","CP connectors","Channel partners – they go to Connectors",cpN],["all","📋","All interested","Customers + CP connectors",base.length]];
+  let h=`<div class="srctabs" role="tablist">${srcT.map(([k,ic,t,sub,n])=>`<button type="button" role="tab" class="srct${src===k?" on":""}" data-lsrc="${k}" aria-selected="${src===k}"><span class="srct-ic">${ic}</span><span class="srct-tx"><b>${t}</b><small>${sub}</small></span><span class="srct-n">${n}</span></button>`).join("")}</div>`+rangeBar();
   h+=`<div class="card pad" style="margin-bottom:12px"><div class="row">
     <div class="sbox" style="flex:1;min-width:180px"><input id="lq" type="search" enterkeyhint="search" autocomplete="off" placeholder="Search name, number, city" value="${esc(f.q)}"><button type="button" class="btn sbtn" data-sgo="lq">🔍 Search</button></div>
     <select id="lwho"><option value="all">All telecallers</option>${S.employees.map(e=>`<option value="${esc(e.id)}" ${f.who===e.id?"selected":""}>${esc(e.name)}</option>`).join("")}<option value="none" ${f.who==="none"?"selected":""}>Unassigned</option></select>
     <select id="lst"><option value="all">Interested + Converted</option><option value="int" ${f.st==="int"?"selected":""}>Interested (not yet converted)</option><option value="conv" ${f.st==="conv"?"selected":""}>Converted</option></select>
-    <span class="mute small">${list.length} interested · ${esc(rangeLabel())}</span></div>
-    <div class="small mute" style="margin-top:8px">Customers marked <b>Interested</b> on a call. The date is when they first said they were interested.</div>
-    ${moved.length?`<div class="small" style="margin-top:8px;padding:8px 10px;background:#e8f0fe;border-radius:8px">📂 <b>${moved.length} customer${moved.length===1?"":"s"}</b> in this period reached <b>Login</b> or later – ${moved.length===1?"it is":"they are"} in <a class="lnk" href="#" data-gocases>Lead Cases</a> now, not here.</div>`:""}
+    <span class="mute small">${list.length} ${src==="all"?"interested":who+(list.length===1?"":"s")} · ${esc(rangeLabel())}</span></div>
+    <div class="small mute" style="margin-top:8px">${src==="cp"?"CP / connector contacts (CP data) marked <b>Interested</b> on a call – they are added to <b>Connectors</b>, not to Lead Cases.":src==="cust"?"Customers marked <b>Interested</b> on a call (CP connectors are in their own tab).":"Everyone marked <b>Interested</b> on a call – customers and CP connectors."} The date is when they first said they were interested.</div>
+    ${src!=="cp"&&moved.length?`<div class="small" style="margin-top:8px;padding:8px 10px;background:#e8f0fe;border-radius:8px">📂 <b>${moved.length} customer${moved.length===1?"":"s"}</b> in this period reached <b>Login</b> or later – ${moved.length===1?"it is":"they are"} in <a class="lnk" href="#" data-gocases>Lead Cases</a> now, not here.</div>`:""}
     ${isLead()&&can("doAssign")?`<div class="row" style="margin-top:12px;padding-top:12px;border-top:1px solid var(--line)"><b class="small">Assign cases</b><span class="mute small">${view.lsel.size} selected</span>
       <select id="lto"><option value="">Assign selected to…</option>${asgOpts()}</select>
       <button class="btn pri" id="ldo" ${view.lsel.size?"":"disabled"}>Assign</button></div>`:""}</div>`;
   const ck=isLead()&&can("caseEdit");
-  h+=`<div class="card tw"><table><tr>${ck?`<th style="width:36px"><input type="checkbox" id="lall" ${list.length&&list.every(l=>view.lsel.has(l.id))?"checked":""}></th>`:""}<th>Interested since</th><th>Customer</th><th>Number</th><th>Telecaller</th><th>Status</th><th>Last remark</th><th>Follow-up</th><th>${S.srv2?"Lead case":"Source"}</th><th></th></tr>`;
+  h+=`<div class="card tw"><table><tr>${ck?`<th style="width:36px"><input type="checkbox" id="lall" ${list.length&&list.every(l=>view.lsel.has(l.id))?"checked":""}></th>`:""}<th>Interested since</th><th>${src==="cp"?"CP / connector":"Customer"}</th><th>Number</th><th>Telecaller</th><th>Status</th><th>Last remark</th><th>Follow-up</th><th>${src==="cp"?"Goes to":S.srv2?"Lead case":"Source"}</th><th></th></tr>`;
   h+=list.map(l=>`<tr>${ck?`<td><input type="checkbox" data-lsel="${esc(l.id)}" ${view.lsel.has(l.id)?"checked":""}></td>`:""}<td class="small num">${fmt(leadAt(l))}</td><td><b>${esc(l.name)}</b><div class="small mute">${esc(l.city)}</div></td>
     <td class="num"><a class="lnk" href="${telHref(l.phone)}">${esc(l.phone)}</a></td><td>${l.assignedTo?esc(empName(l.assignedTo)):'<span class="mute">Unassigned</span>'}</td>
     <td>${pill(l.status)}</td><td class="small" style="max-width:260px">${esc(lastOf(l)?.remark||"")||'<span class="mute">—</span>'}</td><td class="small num">${l.followUp?fmt(l.followUp):"—"}</td>
     <td class="small" style="white-space:nowrap">${isCP(l)?'<span class="pill s-cp">CP → Connectors</span>':!S.srv2?esc(l.source||""):caseOf(l.id)?`<a class="lnk" href="#" data-case="${esc(caseOf(l.id).code)}">${esc(caseOf(l.id).code)}</a><div>${casePill(caseOf(l.id))}</div>`:ck?`<button class="btn sm" data-mkcase="${esc(l.id)}">Open case</button>`:'<span class="mute">—</span>'}</td><td><button class="btn sm" data-open="${esc(l.id)}">Open</button></td></tr>`).join("")
-    ||`<tr><td colspan="10"><div class="empty">No interested customers in this period${all.length?" match these filters":" – customers marked Interested on a call show up here"}.</div></td></tr>`;
+    ||`<tr><td colspan="10"><div class="empty">${src==="cp"?`No interested CP connectors in this period${base.length?" match these filters":""} – CP data contacts marked Interested on a call show up here.`:`No interested ${src==="cust"?"customers":"contacts"} in this period${all.length?" match these filters":" – customers marked Interested on a call show up here"}.`}</div></td></tr>`;
   return h+`</table></div>`;
 }
 function bindLeadsTab(){
   document.querySelectorAll("[data-gocases]").forEach(a=>a.onclick=e=>{e.preventDefault();if(isLead())view.who="admin";view.tab="cases";render()});
+  document.querySelectorAll("[data-lsrc]").forEach(b=>b.onclick=()=>{view.lf.src=b.dataset.lsrc;view.lsel.clear();render()});
   const w=$("#lwho"),st=$("#lst"),q=$("#lq");if(!w)return;
   w.onchange=()=>{view.lf.who=w.value;render()};st.onchange=()=>{view.lf.st=st.value;render()};
   wireSearch("lq",v=>{view.lf.q=v});
