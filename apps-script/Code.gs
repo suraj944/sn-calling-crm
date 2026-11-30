@@ -152,6 +152,7 @@ function act_(me, b) {
         case "cancelRemoveReq": return cancelRemoveReq_(me, b.id);
         case "decideRemove": return decideRemove_(me, b.id, !!b.ok, b.note);
         case "linkPayout": return linkPayout_(me, b.row, b.sr, b.cust, b.code);   // 11.29
+        case "savePayout": return savePayout_(me, b.row, b.sr, b.cust, b.ch);      // 11.30
         case "removeLogs": if (me.role !== "Admin") throw new Error("Only Admin can remove call logs"); return removeLogs_(me, b.ids || []);
         case "transferCase": return transferCase_(me, b.code, b.to, b.note);
         case "transferCases": return transferCases_(me, b.codes || [], b.to);   // Admin (caseTransfer) or the SM who filled the case, while it's still with them
@@ -335,7 +336,7 @@ function loadAll_(me) {
     connectors: connectorsFor_(me, emps),
     cpData: true,
     pagePerms: true,
-    leadForm: true, cpLead: true, meetLoc: true, keepLead: true, fwNoShared: true, phoneEdit: true, cpShared: true, pinView: true, sharedLoan: true, stageNew: true, cpFirm: true, cpFirms: cpFirms_(), removeReq: canAskRemove_(me) || me.role === "Admin", removeReqs: removeReqsFor_(me), payReg: payoutReg_(me),   // 11.29 ·   // 11.28: Team Lead asks Admin to remove a case · 11.27: CP firm drop-down from the "CP List" tab · 11.26: CP name (firm) + CP person name · 11.25: new case at its step; field SM leads = Own field work · 11.24: Lead Shared by sees their cases · 11.23: Admin sees PINs · 11.21: CP details when Lead Shared by = CP · 11.20: add a missing customer number in the case window · 11.19: no "Lead Shared by" for SM - Field work · 11.18: whoever fills the lead form can keep it until documents come · 11.17: Location in field work, CP in the lead form · 11.16: "SM - Field work" role and the "Fill the lead form" permission                                  // Admin can switch each tab on / off, incl. a person's own page tabs (11.15+)                                     // this server knows "CP data" contacts (11.13+)
+    leadForm: true, cpLead: true, meetLoc: true, keepLead: true, fwNoShared: true, phoneEdit: true, cpShared: true, pinView: true, sharedLoan: true, stageNew: true, cpFirm: true, cpFirms: cpFirms_(), removeReq: canAskRemove_(me) || me.role === "Admin", removeReqs: removeReqsFor_(me), payReg: payoutReg_(me), payEdit: true,   // 11.29 · 11.30 payEdit ·   // 11.28: Team Lead asks Admin to remove a case · 11.27: CP firm drop-down from the "CP List" tab · 11.26: CP name (firm) + CP person name · 11.25: new case at its step; field SM leads = Own field work · 11.24: Lead Shared by sees their cases · 11.23: Admin sees PINs · 11.21: CP details when Lead Shared by = CP · 11.20: add a missing customer number in the case window · 11.19: no "Lead Shared by" for SM - Field work · 11.18: whoever fills the lead form can keep it until documents come · 11.17: Location in field work, CP in the lead form · 11.16: "SM - Field work" role and the "Fill the lead form" permission                                  // Admin can switch each tab on / off, incl. a person's own page tabs (11.15+)                                     // this server knows "CP data" contacts (11.13+)
     stages: true,                                     // case window can save login / sanction dates and amounts (11.14+)
     ...perfOut_(me, emps, allLogs),
     serverTime: now_()
@@ -1044,6 +1045,25 @@ function payoutReg_(me) {
     v.slice(1).forEach((r, i) => { if (r.some(x => String(x).trim() !== "")) { rows.push(r); rn.push(i + 2); } });
     return { h: h, rows: rows, rn: rn };   // rn = sheet row number of each row (for linking)
   } catch (e) { return null; }
+}
+// 11.30: Admin edits a Payout Register entry from the CRM (DSA & payout, payment received …). ch = { "Header name": "new value" }.
+// The row is checked by SR NO + customer first; values are stored as text so the sheet keeps them exactly as typed.
+function savePayout_(me, row, sr, cust, ch) {
+  if (!me || me.role !== "Admin") throw new Error("Only Admin can edit payouts");
+  const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName("Payout Register"); if (!sh) throw new Error("Payout Register tab not found");
+  row = +row; if (!(row >= 2 && row <= sh.getLastRow())) throw new Error("Row not found – press Refresh");
+  const lc = sh.getLastColumn(), H = sh.getRange(1, 1, 1, lc).getDisplayValues()[0].map(x => String(x).replace(/\s+/g, " ").trim().toUpperCase());
+  const r = sh.getRange(row, 1, 1, lc).getDisplayValues()[0], iSr = H.indexOf("SR NO"), iC = H.indexOf("CUSTOMER NAME");
+  if ((iSr >= 0 && String(r[iSr]).trim() !== String(sr || "").trim()) || (iC >= 0 && String(r[iC]).trim() !== String(cust || "").trim())) throw new Error("The sheet changed – press Refresh and try again");
+  let n = 0;
+  Object.keys(ch || {}).forEach(k => {
+    const i = H.indexOf(String(k).replace(/\s+/g, " ").trim().toUpperCase());
+    if (i < 0 || H[i] === "SR NO" || H[i] === "CRM LEAD CODE") return;
+    const v = String(ch[k] == null ? "" : ch[k]).replace(/[<>]/g, "").trim().slice(0, 300);
+    if (v === String(r[i]).trim()) return;
+    sh.getRange(row, i + 1).setValue(v ? "'" + v : ""); n++;
+  });
+  return { saved: true, changed: n };
 }
 // Admin links a Payout Register row to a CRM lead case: the code goes into the register's "CRM Lead Code" column
 // ("-" = checked, not in CRM; "" = remove the link). The row is checked by SR NO + customer before writing.
