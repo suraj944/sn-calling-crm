@@ -2550,7 +2550,7 @@ function aPayReg(){const all=prRows(),f=view.pr||(view.pr={mon:"",dsa:"",pay:"al
   const sum=(L,k)=>L.reduce((s,o)=>s+o[k],0),pendAmt=list.reduce((s,o)=>s+(o.diffN>1?o.diffN:0),0);
   const months=[...new Set(all.map(o=>o.mk))].sort().reverse(),mcount=k=>all.filter(o=>o.mk===k).length;
   const dsas=Object.keys(dsaLab).sort((a,b)=>all.filter(o=>dsaKey(o.dsa)===b).length-all.filter(o=>dsaKey(o.dsa)===a).length);
-  if(f.crm==="out"||f.crm==="maybe")f.crm="all";const LK=prLinks().byRow,crmK=o=>{const k=(LK.get(o._i)||{}).kind;return k==="link"||k==="auto"?"in":k==="maybe"?"maybe":"out"},crmCnt=k=>base.filter(o=>payOk(o)&&(k==="all"||crmK(o)===k)).length;
+  f.crm="all";const LK=prLinks().byRow,crmK=o=>{const k=(LK.get(o._i)||{}).kind;return k==="link"||k==="auto"?"in":k==="maybe"?"maybe":"out"},crmCnt=k=>base.filter(o=>payOk(o)&&(k==="all"||crmK(o)===k)).length;
   const cnt=k=>base.filter(o=>((f.crm||"all")==="all"||crmK(o)===f.crm)&&(k==="all"||(k==="miss"?o.miss.length>0:o.pay===k))).length;
   let h=`<div class="stats"><div class="card stat"><span>Disbursals</span><b>${list.length}</b><div class="small mute">${f.mon?prMonLab(f.mon):"all months"} · from the Payout Register</div></div>
     <div class="card stat"><span>Disbursed amount</span><b style="color:var(--green)">${fmtL(sum(list,"disbN"))}</b><div class="small mute">${inr(sum(list,"disbN"))}</div></div>
@@ -2561,7 +2561,7 @@ function aPayReg(){const all=prRows(),f=view.pr||(view.pr={mon:"",dsa:"",pay:"al
     <select id="prMon" class="prsel"><option value="">All months (${all.length})</option>${months.map(k=>`<option value="${k}" ${f.mon===k?"selected":""}>${prMonLab(k)} (${mcount(k)})</option>`).join("")}</select>
     <select id="prDsa" class="prsel"><option value="">All DSAs</option>${dsas.map(k=>`<option value="${esc(k)}" ${f.dsa===k?"selected":""}>${esc(dsaLab[k])} (${all.filter(o=>dsaKey(o.dsa)===k).length})</option>`).join("")}</select></div>
     <div class="chips" style="margin:10px 0 0"><span class="small mute" style="align-self:center">Payment:</span>${[["all","All"],["recd","✓ Full Payment Received"],["gst","🟡 GST Pending"],["pend","⏳ Pending"]].map(([k,l])=>`<button class="chip prc-${k} ${f.pay===k?"on":""}" data-prpay="${k}">${l} · ${cnt(k)}</button>`).join("")}
-</div><div class="chips" style="margin:8px 0 0"><span class="small mute" style="align-self:center">CRM:</span>${[["all","All"],["in","🔗 Linked to a lead case"]].map(([k,l])=>`<button class="chip ${(f.crm||"all")===k?"on":""}" data-prcrm="${k}">${l} · ${crmCnt(k)}</button>`).join("")}
+
     <button class="btn sm" id="prCols" style="margin-left:auto">${f.cols?"▤ Short view":"▦ Show all "+S.payReg.h.filter(Boolean).length+" columns"}</button></div>
     <div class="small mute" style="margin-top:8px">From the <b>Payout Register</b> tab of the Google Sheet – only Admin sees this. <b>—</b> = not filled in the sheet. Click a row to see every detail.</div></div>`;
   if(!list.length)return h+`<div class="card pad"><div class="empty">No entries match these filters.</div></div>`;
