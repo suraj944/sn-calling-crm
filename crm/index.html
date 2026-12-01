@@ -2654,7 +2654,7 @@ function aDisbCrm(){
   h+=casesTable(list,{empty:q?"No case matches your search.":"No disbursed cases in these dates – try All time above."});
   return h}
 function aCases(){
-  const f=view.cf||(view.cf={st:"all",mon:"all",q:"",fu:"all",sm:"all"}),q=f.q.toLowerCase(),base=CASES().filter(c=>inRangeAll(c.leadD||c.at));f.src=f.src||"all";f.cpn=f.cpn||"";
+  const f=view.cf||(view.cf={st:"all",mon:"all",q:"",fu:"all",sm:"all"}),q=f.q.toLowerCase(),base=CASES().filter(c=>inRangeAll(c.leadD||c.at));f.src="all";f.cpn="";   /* CP / Direct tabs removed (Suraj, 1 Dec) – only All leads */
   /* CP leads vs Direct leads (Suraj, 27 Nov): a CP lead = Lead Source CP / connector, or a CP name / CP person filled */
   const cpBase=base.filter(isCPLead),cpKeyOf=c=>String(c["CP Name"]||"").trim()||String(c["Connector Name"]||"").trim()||"CP name not filled",all=f.src==="cp"?cpBase.filter(c=>!f.cpn||cpKeyOf(c)===f.cpn):f.src==="direct"?base.filter(c=>!isCPLead(c)):base;f.fu=f.fu||"all";f.sm=f.sm||"all";if(!Array.isArray(f.sts))f.sts=f.st&&f.st!=="all"?[f.st]:[];   /* several statuses at once (Suraj, 26 Nov) */
   if(!Array.isArray(f.shb))f.shb=[];const shbOf=c=>String(c["Lead Shared by"]||"").trim().replace(/\s+/g," ")||"(not filled)";   /* Shared by filter (Suraj, 30 Nov) */
@@ -2670,7 +2670,7 @@ function aCases(){
   const list=all.filter(c=>(f.sm==="all"||(f.sm==="__notcrm"?!inCRM(smOf(c)):smOf(c)===f.sm))&&(f.fu==="all"||fuMatch(c,f.fu))&&(!f.sts.length||f.sts.includes(c.Status||"New"))&&(!f.shb.length||f.shb.includes(shbOf(c)))&&(srch(q,[c["Customer Name"],c.code,c["Bank Name"],c["Lead Shared by"],c["SM Name"]],[c["Contact Number"]]))).sort((a,b)=>(b.at||0)-(a.at||0));
   const ofType=t=>all.filter(c=>stType(c.Status)===t),disb=ofType("disb"),closed=ofType("closed").length,newN=ofType("new").length,cnt=st=>st==="New"?newN:all.filter(c=>c.Status===st).length;
   const amt=disb.reduce((s,c)=>s+dAmt(c),0);
-  const srcT=[["all","📋","All leads",base.length,"Every lead case"],["cp","🤝","CP leads",cpBase.length,"Leads given by a CP / channel partner"],["direct","📞","Direct leads",base.length-cpBase.length,"Our own leads – calling, walk-in, reference, site"]];
+  const srcT=[["all","📋","All leads",base.length,"Every lead case"]];
   let h=`<div class="srctabs" role="tablist">${srcT.map(([k,ic,t,n,sub])=>`<button type="button" role="tab" class="srct${f.src===k?" on":""}" data-csrc="${k}" aria-selected="${f.src===k}"><span class="srct-ic">${ic}</span><span class="srct-tx"><b>${t}</b><small>${sub}</small></span><span class="srct-n">${n}</span></button>`).join("")}</div>`+rangeBar()+`<div class="stats sm"><div class="card stat"><span>Lead cases</span><b>${all.length}</b><div class="small mute">${cnt("New")} new – not yet followed up</div></div>
     <div class="card stat"><span>In progress</span><b style="color:var(--amber)">${all.length-cnt("New")-disb.length-closed}</b><div class="small mute">follow up, login, sanction, on hold</div></div>
     <div class="card stat"><span>Disbursed</span><b style="color:var(--green)">${disb.length}</b><div class="small mute">${amt?"₹"+amt.toLocaleString("en-IN"):"—"}</div></div>
