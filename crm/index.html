@@ -278,6 +278,7 @@ svg.chart rect[data-tip]:hover+*,svg.chart rect[data-tip]:hover{fill:rgba(36,83,
 .impmsg{font-size:12.5px;margin-top:4px;min-height:0}.impmsg.on{color:#a35b00}.impmsg.info{color:#1d4ed8}
 
 tr.selrow td{background:#fff4e5}
+.rejrow td,.ctab .rejrow td:last-child{background:#fdeceb}.rejrow td:first-child{box-shadow:inset 4px 0 0 #c0392b}.rejrow:hover td,.ctab .rejrow:hover td:last-child{background:#fbe1df}.rejrow td b{color:#9b1c1c}
 @media(min-width:640px){.modal-bg{align-items:center}}
 .modal{background:#fff;width:100%;max-width:520px;border-radius:16px 16px 0 0;max-height:92vh;overflow:auto}
 @media(min-width:640px){.modal{border-radius:16px}}
@@ -2380,10 +2381,12 @@ const CASES=()=>S.cases||[];
 const caseOf=leadId=>CASES().find(c=>c["Contact ID"]===leadId);
 const casePill=c=>{const t=CASE_TONE[c.Status]||{new:"amber",disb:"green",closed:"red",prog:"amber"}[stType(c.Status)];return `<span class="pill" style="${t==="green"?"background:var(--green-soft);color:var(--green)":t==="red"?"background:#fdecec;color:#c0392b":t==="blue"?"background:#e8f0fe;color:var(--brand)":t==="amber"?"background:#fff4e0;color:#b26a00":"background:#eef0f3;color:#555"}">${esc(c.Status||"New")}</span>`};
 const inr=v=>{const n=parseFloat(String(v).replace(/[^\d.]/g,""));return isFinite(n)&&n>0?"₹"+n.toLocaleString("en-IN"):esc(v||"")};
+/* Rejected cases: whole row red (Suraj, 2 Dec) */
+const isRej=c=>/reject/i.test(String(c.Status||""));
 function casesTable(list,{empty="No lead cases yet.",sel=false}={}){
   const S2=view.csel||new Set(),allOn=sel&&list.length&&list.every(c=>S2.has(c.code));
   return `<div class="card tw ctw"><table class="ctab"><tr>${sel?`<th style="width:28px"><input type="checkbox" id="cselAll" title="Select all shown (${list.length})" ${allOn?"checked":""}></th>`:""}<th>Lead code</th><th>Customer</th><th>SM</th><th>Product</th><th>Amount</th><th>Shared by</th><th>Handled by</th><th>Status · bank</th><th>Next follow-up</th><th>Last update</th><th></th></tr>
-   ${list.map(c=>`<tr${sel&&S2.has(c.code)?' class="selrow"':""}>${sel?`<td><input type="checkbox" data-csel="${esc(c.code)}" ${S2.has(c.code)?"checked":""}></td>`:""}<td class="num" style="white-space:nowrap"><b>${esc(c.code)}</b>${bell(c)}${rrChip(c)}${prChip(c)}<div class="small mute num" title="Lead date">${esc(c["Lead Date"])}</div></td>
+   ${list.map(c=>`<tr${(()=>{const k=[sel&&S2.has(c.code)?"selrow":"",isRej(c)?"rejrow":""].filter(Boolean).join(" ");return k?` class="${k}"`:""})()}${isRej(c)?' title="Case rejected"':""}>${sel?`<td><input type="checkbox" data-csel="${esc(c.code)}" ${S2.has(c.code)?"checked":""}></td>`:""}<td class="num" style="white-space:nowrap"><b>${esc(c.code)}</b>${bell(c)}${rrChip(c)}${prChip(c)}<div class="small mute num" title="Lead date">${esc(c["Lead Date"])}</div></td>
      <td><b>${esc(c["Customer Name"])}</b><div class="small mute num" style="white-space:nowrap">${isLead()?`<a class="lnk" href="${telHref(c["Contact Number"])}">${esc(c["Contact Number"])}</a>`:esc(c["Contact Number"])}</div></td>
      <td class="small" style="min-width:96px">${c["SM Name"]?`<span class="smtag">${esc(c["SM Name"])}</span>`:'<span class="mute">—</span>'}</td><td class="small">${esc(c.Product)||'<span class="mute">—</span>'}</td><td class="num" style="white-space:nowrap">${inr(c["Amount Required"])||'<span class="mute">—</span>'}${numOf(c["Sanction amount"])?`<div class="small" style="color:#1f6feb" title="Sanction amount">✅ ${inr(c["Sanction amount"])}</div>`:""}${numOf(c["Disbursed amount"])?`<div class="small" style="color:var(--green)" title="Disbursed amount">💰 ${inr(c["Disbursed amount"])}</div>`:""}</td>
      <td class="small">${esc(c["Lead Shared by"])}</td><td class="small" style="min-width:80px">${esc(c["Team Lead"])||NA}</td><td>${casePill(c)}${c["Bank Name"]?`<div class="small mute" style="margin-top:3px">${esc(c["Bank Name"])}</div>`:""}</td><td>${fuBadge(c)}</td><td class="small" style="min-width:150px;max-width:230px">${c.upd?fmt(c.upd):""}<div class="mute clip" title="${esc(c.Remarks)}">${esc(c.Remarks)}</div></td>
@@ -2852,7 +2855,7 @@ const FU_F=[["all","All"],["over","Overdue"],["today","Due today"],["week","Next
 const lastLine=c=>String(c.Remarks||"").split(" // ")[0];
 function fuTable(list,{tl=true,empty="Nothing here."}={}){
   return `<div class="card tw ctw"><table class="ctab"><tr><th style="width:120px">Follow-up</th><th>Customer</th><th>Product · amount</th><th>Status</th><th>Latest remark</th>${tl?"<th>Handled by</th>":""}<th></th></tr>
-   ${list.map(c=>`<tr><td>${fuBadge(c)}</td><td><b>${esc(c["Customer Name"])}</b> <span class="small mute num">${esc(c.code)}</span><div class="small num"><a class="lnk" href="${telHref(c["Contact Number"])}">📞 ${esc(c["Contact Number"])}</a></div></td>
+   ${list.map(c=>`<tr${isRej(c)?' class="rejrow"':""}><td>${fuBadge(c)}</td><td><b>${esc(c["Customer Name"])}</b> <span class="small mute num">${esc(c.code)}</span><div class="small num"><a class="lnk" href="${telHref(c["Contact Number"])}">📞 ${esc(c["Contact Number"])}</a></div></td>
      <td class="small">${esc(c.Product)||'<span class="mute">—</span>'}<div class="num">${inr(c["Amount Required"])}</div></td><td>${casePill(c)}${c["Bank Name"]?`<div class="small mute">${esc(c["Bank Name"])}</div>`:""}</td>
      <td class="small" style="max-width:300px"><div class="clip" title="${esc(c.Remarks)}">${esc(lastLine(c))||'<span class="mute">No remark yet</span>'}</div></td>
      ${tl?`<td class="small">${esc(c["Team Lead"])||NA}</td>`:""}<td><button class="btn sm" data-case="${esc(c.code)}">Open</button></td></tr>`).join("")||`<tr><td colspan="7"><div class="empty">${empty}</div></td></tr>`}</table></div>`}
