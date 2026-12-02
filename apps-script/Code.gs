@@ -169,18 +169,24 @@ function act_(me, b) {
 // "Connectors" tab: one row per connector meeting. Columns A–N follow the team's own connector sheet; O–S are filled by the CRM.
 const CONN_HDR = ["Timestamp", "Date", "SM Name", "Meeting Type", "Connector Type", "Name of The Connector", "Contact no of the Connector",
   "Current business per month (Value)", "No of Files per month", "Area of Operation", "Current Payout", "Payout from?", "Expected payout",
-  "Contract form Signed", "Connector ID", "SM ID", "Added by", "Last updated", "Updated by"];
+  "Contract form Signed", "Connector ID", "SM ID", "Added by", "Last updated", "Updated by", "Interested?"];   // 11.34: T = Interested / Not interested (Suraj, 2 Dec)
 const CONN_COLS = CONN_HDR.length, K_ = Object.fromEntries(CONN_HDR.map((h, i) => [h, i]));
 function connSheet_() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   let sh = ss.getSheetByName("Connectors");
   if (!sh) { sh = ss.insertSheet("Connectors"); sh.getRange(1, 1, 1, CONN_COLS).setValues([CONN_HDR]); sh.setFrozenRows(1); }
+  return connEnsure_(sh);
+}
+// 11.34: the sheet gets the new "Interested?" column (T) the first time it is needed
+function connEnsure_(sh) {
+  if (sh.getMaxColumns() < CONN_COLS) sh.insertColumnsAfter(sh.getMaxColumns(), CONN_COLS - sh.getMaxColumns());
+  const h = sh.getRange(1, CONN_COLS); if (!String(h.getValues()[0][0]).trim()) h.setValue(CONN_HDR[CONN_COLS - 1]);
   return sh;
 }
 // rows typed straight into the sheet without an ID get "R<row number>" so they can still be opened and saved
 function connAll_() {
-  const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName("Connectors"); if (!sh) return [];
-  const n = sh.getLastRow() - 1; if (n < 1) return [];
+  const sh0 = SpreadsheetApp.getActiveSpreadsheet().getSheetByName("Connectors"); if (!sh0) return [];
+  const sh = connEnsure_(sh0), n = sh.getLastRow() - 1; if (n < 1) return [];
   return sh.getRange(2, 1, n, CONN_COLS).getDisplayValues().map((r, i) => { if (!String(r[K_["Connector ID"]]).trim()) r[K_["Connector ID"]] = "R" + (i + 2); return r; })
     .filter(r => String(r[K_["Name of The Connector"]]).trim() || String(r[K_["Contact no of the Connector"]]).trim());
 }
@@ -226,6 +232,8 @@ function saveConnector_(me, k, force) {
   let id = old && !/^R\d+$/.test(old[K_["Connector ID"]]) ? old[K_["Connector ID"]] : "";
   if (!id) { let max = 0; rows.forEach(r => { const m = String(r[K_["Connector ID"]]).match(/^CN-(\d+)$/); if (m && +m[1] > max) max = +m[1]; }); id = "CN-" + (max + 1); }
   const date = /^\d{4}-\d{2}-\d{2}$/.test(String(k.date || "")) ? k.date : now_().slice(0, 10);
+  const iv = String(k.interest == null ? "" : k.interest).trim();
+  const interest = k.interest === undefined ? (old ? String(old[K_["Interested?"]] || "") : "") : /^not/i.test(iv) ? "Not interested" : /^int/i.test(iv) ? "Interested" : "";   // older pages don't send it → keep what was there
   const yn = /^(yes|no)$/i.test(String(k.signed || "")) ? (String(k.signed)[0].toUpperCase() + String(k.signed).slice(1).toLowerCase()) : "";
   const o = {
     "Timestamp": old ? "'" + old[K_["Timestamp"]] : "'" + now_(), "Date": "'" + date, "SM Name": smName, "Meeting Type": t(k.meetType).slice(0, 60),
@@ -233,7 +241,7 @@ function saveConnector_(me, k, force) {
     "Current business per month (Value)": txt(k.business).slice(0, 40), "No of Files per month": txt(k.files).slice(0, 20), "Area of Operation": t(k.area).slice(0, 120),
     "Current Payout": txt(k.curPayout).slice(0, 40), "Payout from?": t(k.payoutFrom).slice(0, 80), "Expected payout": txt(k.expPayout).slice(0, 40),
     "Contract form Signed": yn, "Connector ID": id, "SM ID": smId, "Added by": old && old[K_["Added by"]] ? old[K_["Added by"]] : me.name,
-    "Last updated": "'" + now_(), "Updated by": me.name };
+    "Last updated": "'" + now_(), "Updated by": me.name, "Interested?": interest };
   const row = CONN_HDR.map(h => o[h]);
   if (rowNo >= 2) sh.getRange(rowNo, 1, 1, CONN_COLS).setValues([row]);
   else sh.getRange(sh.getLastRow() + 1, 1, 1, CONN_COLS).setValues([row]);
@@ -247,8 +255,12 @@ function removeConnector_(me, id) {
   if (rowNo < 2) throw new Error("Connector " + id + " not found");
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   let rm = ss.getSheetByName("Removed Connectors");
-  if (!rm) { rm = ss.insertSheet("Removed Connectors"); rm.getRange(1, 1, 1, CONN_COLS + 2).setValues([CONN_HDR.concat(["Removed at", "Removed by"])]); rm.setFrozenRows(1); }
-  rm.getRange(rm.getLastRow() + 1, 1, 1, CONN_COLS + 2).setValues([r.map(v => /^[=+\-@]|^\d/.test(String(v)) ? "'" + v : v).concat(["'" + now_(), me.name])]);
+  const base = CONN_HDR.slice(0, 19).concat(["Removed at", "Removed by", "Interested?"]);   // 11.34: old copies keep Removed at / by in T–U; Interested? goes to V
+  if (!rm) { rm = ss.insertSheet("Removed Connectors"); rm.getRange(1, 1, 1, base.length).setValues([base]); rm.setFrozenRows(1); }
+  if (rm.getMaxColumns() < base.length) rm.insertColumnsAfter(rm.getMaxColumns(), base.length - rm.getMaxColumns());
+  if (!String(rm.getRange(1, base.length).getValues()[0][0]).trim()) rm.getRange(1, base.length).setValue("Interested?");
+  const q = v => /^[=+\-@]|^\d/.test(String(v)) ? "'" + v : v;
+  rm.getRange(rm.getLastRow() + 1, 1, 1, base.length).setValues([r.slice(0, 19).map(q).concat(["'" + now_(), me.name, r[19] || ""])]);
   sh.deleteRow(rowNo);
   return { removed: id };
 }
@@ -337,7 +349,7 @@ function loadAll_(me) {
     connectors: connectorsFor_(me, emps),
     cpData: true,
     pagePerms: true,
-    leadForm: true, cpLead: true, meetLoc: true, keepLead: true, fwNoShared: true, phoneEdit: true, cpShared: true, pinView: true, sharedLoan: true, stageNew: true, cpFirm: true, cpFirms: cpFirms_(), removeReq: canAskRemove_(me) || me.role === "Admin", removeReqs: removeReqsFor_(me), payReg: payoutReg_(me), payEdit: true,   // 11.29 · 11.30 payEdit ·   // 11.28: Team Lead asks Admin to remove a case · 11.27: CP firm drop-down from the "CP List" tab · 11.26: CP name (firm) + CP person name · 11.25: new case at its step; field SM leads = Own field work · 11.24: Lead Shared by sees their cases · 11.23: Admin sees PINs · 11.21: CP details when Lead Shared by = CP · 11.20: add a missing customer number in the case window · 11.19: no "Lead Shared by" for SM - Field work · 11.18: whoever fills the lead form can keep it until documents come · 11.17: Location in field work, CP in the lead form · 11.16: "SM - Field work" role and the "Fill the lead form" permission                                  // Admin can switch each tab on / off, incl. a person's own page tabs (11.15+)                                     // this server knows "CP data" contacts (11.13+)
+    leadForm: true, cpLead: true, meetLoc: true, keepLead: true, fwNoShared: true, phoneEdit: true, cpShared: true, pinView: true, sharedLoan: true, stageNew: true, cpFirm: true, cpFirms: cpFirms_(), removeReq: canAskRemove_(me) || me.role === "Admin", removeReqs: removeReqsFor_(me), payReg: payoutReg_(me), payEdit: true, connInt: true,   // 11.29 · 11.30 payEdit ·   // 11.28: Team Lead asks Admin to remove a case · 11.27: CP firm drop-down from the "CP List" tab · 11.26: CP name (firm) + CP person name · 11.25: new case at its step; field SM leads = Own field work · 11.24: Lead Shared by sees their cases · 11.23: Admin sees PINs · 11.21: CP details when Lead Shared by = CP · 11.20: add a missing customer number in the case window · 11.19: no "Lead Shared by" for SM - Field work · 11.18: whoever fills the lead form can keep it until documents come · 11.17: Location in field work, CP in the lead form · 11.16: "SM - Field work" role and the "Fill the lead form" permission                                  // Admin can switch each tab on / off, incl. a person's own page tabs (11.15+)                                     // this server knows "CP data" contacts (11.13+)
     stages: true,                                     // case window can save login / sanction dates and amounts (11.14+)
     ...perfOut_(me, emps, allLogs),
     serverTime: now_()
@@ -368,7 +380,7 @@ function logCall_(me, b) {
   if (prep) return writeCase_(prep);
   if (isCP) {                                                      // connector data: Interested → a row in the Connectors tab for the person who called (never a lead case)
     if (b.outcome !== "Interested") return { saved: true };
-    const k = Object.assign({ meetType: "Call", connType: "CP", area: lead[3] }, b.connector || {}, { name: lead[1], phone: lead[2], sm: "" });
+    const k = Object.assign({ meetType: "Call", connType: "CP", area: lead[3], interest: "Interested" }, b.connector || {}, { name: lead[1], phone: lead[2], sm: "" });   // 11.34: marked Interested on the call
     const res = saveConnector_(me, k, true);
     return { saved: true, connector: res.id };
   }
