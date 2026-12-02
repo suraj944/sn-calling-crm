@@ -923,15 +923,28 @@ function render(){
   if(view.team&&view.team!=="all"&&!teamLeads(RAW).some(e=>e.id===view.team)&&view.team!=="none")view.team="all";
   S=(isMgr()&&!isTL()&&view.who==="admin"&&view.team&&view.team!=="all"&&SCOPED_TABS.has(view.tab))?scopeData(RAW,view.team):RAW;
   renderWho();view.who==="admin"?renderAdmin():renderEmp();
+  if(view.who!=="admin"&&deskOwn())addDeskTabs();
 }
 
 /* ---------- ADMIN / MANAGER / TEAM LEAD ---------- */
+/* the top tab bar – also kept on top of a person's own page ("My calls") so the tabs never disappear (Suraj, 2 Dec) */
+function deskTabs(){const dueN=CASES().filter(c=>fuOver(c)||fuState(c)==="today").length;
+  const tabs=[["today","Today"+(dueN?" · "+dueN:"")],["dash","Dashboard"],["lead","Interested"],...(S.srv2?[["cases",ME&&ME.role==="Team Lead"?"My Team Lead Cases":"Lead Cases"]]:[]),...(ME&&ME.role==="Admin"&&S.srv2?[["disb","💰 Disbursal"]]:[]),["byemp","By Employee"],["assign","Calling List & Assign"],["import","Add / Import Contacts"],...(isMgr()?[["team","Employees"]]:[]),...(isTL()&&S.srv2?[["myteam","My Team"]]:[]),...(isLead()&&!canViewAs()&&ME?[["mine",myLabel()]]:[]),["logs","Call Logs"],["meet","Meetings"],...(S.connSrv?[["conn","🤝 Connectors"]]:[]),["eod","📋 EOD Report"],["perf","📈 Performance"],["reports","⬇ Reports"]]
+    .filter(([k])=>k==="mine"||k==="disb"||pcan(k==="myteam"?"team":k));   /* tabs this person is allowed to see */
+  if(!tabs.length)tabs.push(["mine","My calls"]);
+  return tabs;
+}
+function myLabel(){if(!ME)return "My calls";if(ME.role==="Sales Manager")return "My page";if(isFieldSM(ME))return "My meetings";
+  const w=view.who;view.who=ME.id;let n=0;try{n=etabList().length}finally{view.who=w}return n>1?"My page":"My calls"}   // several own-page sections → "My page"
+const deskOwn=()=>!!ME&&isLead()&&!canViewAs()&&view.who===ME.id;
+function addDeskTabs(){const app=$("#app");if(!app||app.querySelector(":scope>.tabs.desk"))return;const d=document.createElement("div");d.className="tabs desk";
+  d.innerHTML=deskTabs().map(([k,l])=>`<button class="tab ${k==="mine"?"on":""}" data-dtab="${k}">${l}</button>`).join("");app.prepend(d);
+  const nx=d.nextElementSibling;if(nx&&nx.classList.contains("tabs")&&nx.querySelectorAll("button").length===1)nx.remove();   // a one-tab row under it says the same thing again
+  d.querySelectorAll("[data-dtab]").forEach(b=>b.onclick=()=>{const k=b.dataset.dtab;if(k==="mine")return;view.who="admin";view.tab=k;render();window.scrollTo(0,0)})}
 function renderAdmin(){
   if(!S.srv2&&(view.tab==="cases"||view.tab==="myteam"))view.tab="dash";
   const dueN=CASES().filter(c=>fuOver(c)||fuState(c)==="today").length;
-  const tabs=[["today","Today"+(dueN?" · "+dueN:"")],["dash","Dashboard"],["lead","Interested"],...(S.srv2?[["cases",ME&&ME.role==="Team Lead"?"My Team Lead Cases":"Lead Cases"]]:[]),...(ME&&ME.role==="Admin"&&S.srv2?[["disb","💰 Disbursal"]]:[]),["byemp","By Employee"],["assign","Calling List & Assign"],["import","Add / Import Contacts"],...(isMgr()?[["team","Employees"]]:[]),...(isTL()&&S.srv2?[["myteam","My Team"]]:[]),...(isLead()&&!canViewAs()&&ME?[["mine",ME.role==="Sales Manager"?"My page":"My calls"]]:[]),["logs","Call Logs"],["meet","Meetings"],...(S.connSrv?[["conn","🤝 Connectors"]]:[]),["eod","📋 EOD Report"],["perf","📈 Performance"],["reports","⬇ Reports"]]
-    .filter(([k])=>k==="mine"||k==="disb"||pcan(k==="myteam"?"team":k));   /* tabs this person is allowed to see */
-  if(!tabs.length)tabs.push(["mine","My calls"]);
+  const tabs=deskTabs();
   if(!tabs.some(t=>t[0]===view.tab))view.tab=tabs[0][0];
   let h=`<div class="tabs">${tabs.map(([k,l])=>`<button class="tab ${view.tab===k?"on":""}" data-tab="${k}">${l}</button>`).join("")}</div>`;
   const TLs=teamLeads();
