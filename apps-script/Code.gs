@@ -169,7 +169,7 @@ function act_(me, b) {
 // "Connectors" tab: one row per connector meeting. Columns A–N follow the team's own connector sheet; O–S are filled by the CRM.
 const CONN_HDR = ["Timestamp", "Date", "SM Name", "Meeting Type", "Connector Type", "Name of The Connector", "Contact no of the Connector",
   "Current business per month (Value)", "No of Files per month", "Area of Operation", "Current Payout", "Payout from?", "Expected payout",
-  "Contract form Signed", "Connector ID", "SM ID", "Added by", "Last updated", "Updated by", "Interested?", "Expected visit date"];   // 11.34: T = Interested / Not interested · 11.36: U = expected date to visit (Suraj, 2 Dec)
+  "Contract form Signed", "Connector ID", "SM ID", "Added by", "Last updated", "Updated by", "Interested?", "Expected visit date", "Remarks"];   // 11.37: V = Remarks   // 11.34: T = Interested / Not interested · 11.36: U = expected date to visit (Suraj, 2 Dec)
 const CONN_COLS = CONN_HDR.length, K_ = Object.fromEntries(CONN_HDR.map((h, i) => [h, i]));
 function connSheet_() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -236,6 +236,7 @@ function saveConnector_(me, k, force) {
   const iv = String(k.interest == null ? "" : k.interest).trim();
   const interest = k.interest === undefined ? (old ? String(old[K_["Interested?"]] || "") : "") : /^not/i.test(iv) ? "Not interested" : /^int/i.test(iv) ? "Interested" : "";   // older pages don't send it → keep what was there
   const visit = k.visit === undefined ? (old ? String(old[K_["Expected visit date"]] || "") : "") : (/^\d{4}-\d{2}-\d{2}$/.test(String(k.visit)) ? "'" + k.visit : "");   // 11.36
+  const remarks = k.remarks === undefined ? (old ? String(old[K_["Remarks"]] || "") : "") : String(k.remarks || "").replace(/[<>]/g, "").replace(/^[=+\-@']+/, "").replace(/[ \t]+/g, " ").trim().slice(0, 500);   // 11.37
   const yn = /^(yes|no)$/i.test(String(k.signed || "")) ? (String(k.signed)[0].toUpperCase() + String(k.signed).slice(1).toLowerCase()) : "";
   const o = {
     "Timestamp": old ? "'" + old[K_["Timestamp"]] : "'" + now_(), "Date": "'" + date, "SM Name": smName, "Meeting Type": t(k.meetType).slice(0, 60),
@@ -243,7 +244,7 @@ function saveConnector_(me, k, force) {
     "Current business per month (Value)": txt(k.business).slice(0, 40), "No of Files per month": txt(k.files).slice(0, 20), "Area of Operation": t(k.area).slice(0, 120),
     "Current Payout": txt(k.curPayout).slice(0, 40), "Payout from?": t(k.payoutFrom).slice(0, 80), "Expected payout": txt(k.expPayout).slice(0, 40),
     "Contract form Signed": yn, "Connector ID": id, "SM ID": smId, "Added by": old && old[K_["Added by"]] ? old[K_["Added by"]] : me.name,
-    "Last updated": "'" + now_(), "Updated by": me.name, "Interested?": interest, "Expected visit date": visit && !/^'/.test(visit) ? "'" + visit : visit };
+    "Last updated": "'" + now_(), "Updated by": me.name, "Interested?": interest, "Expected visit date": visit && !/^'/.test(visit) ? "'" + visit : visit, "Remarks": remarks };
   const row = CONN_HDR.map(h => o[h]);
   if (rowNo >= 2) sh.getRange(rowNo, 1, 1, CONN_COLS).setValues([row]);
   else sh.getRange(sh.getLastRow() + 1, 1, 1, CONN_COLS).setValues([row]);
@@ -351,7 +352,7 @@ function loadAll_(me) {
     connectors: connectorsFor_(me, emps),
     cpData: true,
     pagePerms: true,
-    leadForm: true, cpLead: true, meetLoc: true, keepLead: true, fwNoShared: true, phoneEdit: true, cpShared: true, pinView: true, sharedLoan: true, stageNew: true, cpFirm: true, cpFirms: cpFirms_(), removeReq: canAskRemove_(me) || me.role === "Admin", removeReqs: removeReqsFor_(me), payReg: payoutReg_(me), payEdit: true, connInt: true, smSee: true, connVisit: true,   // 11.29 · 11.30 payEdit ·   // 11.28: Team Lead asks Admin to remove a case · 11.27: CP firm drop-down from the "CP List" tab · 11.26: CP name (firm) + CP person name · 11.25: new case at its step; field SM leads = Own field work · 11.24: Lead Shared by sees their cases · 11.23: Admin sees PINs · 11.21: CP details when Lead Shared by = CP · 11.20: add a missing customer number in the case window · 11.19: no "Lead Shared by" for SM - Field work · 11.18: whoever fills the lead form can keep it until documents come · 11.17: Location in field work, CP in the lead form · 11.16: "SM - Field work" role and the "Fill the lead form" permission                                  // Admin can switch each tab on / off, incl. a person's own page tabs (11.15+)                                     // this server knows "CP data" contacts (11.13+)
+    leadForm: true, cpLead: true, meetLoc: true, keepLead: true, fwNoShared: true, phoneEdit: true, cpShared: true, pinView: true, sharedLoan: true, stageNew: true, cpFirm: true, cpFirms: cpFirms_(), removeReq: canAskRemove_(me) || me.role === "Admin", removeReqs: removeReqsFor_(me), payReg: payoutReg_(me), payEdit: true, connInt: true, smSee: true, connVisit: true, connRem: true,   // 11.29 · 11.30 payEdit ·   // 11.28: Team Lead asks Admin to remove a case · 11.27: CP firm drop-down from the "CP List" tab · 11.26: CP name (firm) + CP person name · 11.25: new case at its step; field SM leads = Own field work · 11.24: Lead Shared by sees their cases · 11.23: Admin sees PINs · 11.21: CP details when Lead Shared by = CP · 11.20: add a missing customer number in the case window · 11.19: no "Lead Shared by" for SM - Field work · 11.18: whoever fills the lead form can keep it until documents come · 11.17: Location in field work, CP in the lead form · 11.16: "SM - Field work" role and the "Fill the lead form" permission                                  // Admin can switch each tab on / off, incl. a person's own page tabs (11.15+)                                     // this server knows "CP data" contacts (11.13+)
     stages: true,                                     // case window can save login / sanction dates and amounts (11.14+)
     ...perfOut_(me, emps, allLogs),
     serverTime: now_()
