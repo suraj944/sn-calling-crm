@@ -59,7 +59,8 @@ function teamOf_(e, emps) {
 // null = can see everyone; otherwise the set of employee IDs this person may see / work with
 function limit_(me, emps) { const sc = scope_(me); return sc === "all" ? null : sc === "team" ? teamOf_(me, emps) : new Set([me.id]); }
 // Designations typed by Admin (e.g. "Operations Executive") work like a Telecaller: own page, then Admin adds access with Permissions
-const basePerms_ = role => (ROLE_PERMS[role] || []).concat(["today"], PAGE_KEYS.filter(k => (ROLE_PAGE_OFF[role] || []).indexOf(k) < 0));
+// 11.33: every role can fill the lead form by default (Suraj, 2 Dec) – Admin can still untick it per person
+const basePerms_ = role => (ROLE_PERMS[role] || []).concat(["today", "leadForm"], PAGE_KEYS.filter(k => (ROLE_PAGE_OFF[role] || []).indexOf(k) < 0));
 const allowedPerms_ = role => PERM_ALLOWED[role] || PERM_ALLOWED["Telecaller Executive"];
 const isCustomRole_ = role => ROLES.indexOf(role) < 0;
 function roleOf_(raw) {                       // what's in the sheet → role

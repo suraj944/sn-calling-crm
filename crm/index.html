@@ -584,7 +584,7 @@ const ROLE_PERMS={"Manager":["dash","lead","cases","byemp","assign","import","te
 const ROLE_PAGE_OFF={"SM - Field work":["pDay","pList","pCalls"]};
 const NOT_EMP=PERM_KEYS.filter(k=>k!=="empEdit");
 const PERM_ALLOWED={"Manager":PERM_KEYS,"Team Lead":NOT_EMP,"Sales Manager":NOT_EMP,"SM - Field work":NOT_EMP.filter(k=>k!=="pinReset"),"Telecaller Executive":NOT_EMP.filter(k=>k!=="pinReset")};
-const basePerms=r=>[...(ROLE_PERMS[r]||[]),"today",...PAGE_KEYS.filter(k=>!(ROLE_PAGE_OFF[r]||[]).includes(k))],allowedPerms=r=>PERM_ALLOWED[r]||PERM_ALLOWED["Telecaller Executive"];
+const basePerms=r=>[...(ROLE_PERMS[r]||[]),"today","leadForm",...PAGE_KEYS.filter(k=>!(ROLE_PAGE_OFF[r]||[]).includes(k))],allowedPerms=r=>PERM_ALLOWED[r]||PERM_ALLOWED["Telecaller Executive"];
 const scopeOf=set=>set.has("scopeAll")?"all":set.has("scopeTeam")?"team":"own";
 function permsOf(e){if(!e)return new Set();if(e.role==="Admin")return new Set(PERM_KEYS);const set=new Set(basePerms(e.role)),ok=new Set(allowedPerms(e.role));
   const raw=String(e.permRaw||"").split(/[,\s]+/);raw.forEach(t=>{const k=t.slice(1);if(!ok.has(k))return;if(t[0]==="+")set.add(k);else if(t[0]==="-")set.delete(k)});
@@ -2257,7 +2257,7 @@ function renderEmp(){
   if(ctab==="today"){
     const od=cbAll.filter(l=>l.followUp<t0),td=cbAll.filter(l=>l.followUp>=t0),fresh=mine.filter(l=>l.status==="new");
     const casesMine=CASES().filter(c=>c["Telecaller ID"]===me.id),moved=casesMine.filter(c=>c.upd&&c.upd>=Date.now()-3*DAY).sort((a,b)=>b.upd-a.upd);
-    if(own&&can("cases"))h+=`<div class="card pad" style="margin-bottom:14px;display:flex;gap:14px;align-items:center;flex-wrap:wrap;background:#f7f9ff;border-color:#c9d6f6"><div style="flex:1;min-width:220px"><b>Got a new lead or enquiry?</b><div class="small mute">Fill the lead form – it becomes a case with its own SNFS code.</div></div><button class="btn pri" data-newcase>📝 Fill lead form</button></div>`;
+    if(own&&canLeadForm())h+=`<div class="card pad" style="margin-bottom:14px;display:flex;gap:14px;align-items:center;flex-wrap:wrap;background:#f7f9ff;border-color:#c9d6f6"><div style="flex:1;min-width:220px"><b>Got a new lead or enquiry?</b><div class="small mute">Fill the lead form – it becomes a case with its own SNFS code.</div></div><button class="btn pri" data-newcase>📝 Fill lead form</button></div>`;
     h+=progressCard(me.id,me.role,{title:(own?"My target":me.name.split(" ")[0]+"'s target")+" – "+monLong(curMon())});
     const withMe=CASES().filter(c=>caseActive(c)&&(normName(c["Team Lead"])===normName(me.name)||(!c["Team Lead"]&&c["Telecaller ID"]===me.id))&&["over","today","none"].includes(fuState(c)));
     if(withMe.length)h+=`<h3 style="margin:6px 0 8px">📂 Cases with ${own?"me":"them"} to follow up (${withMe.length})</h3>`+fuTable(withMe.sort((a,b)=>(a.fu||0)-(b.fu||0)),{tl:false})+'<div style="height:14px"></div>';
@@ -2279,7 +2279,7 @@ function renderEmp(){
     h+=sg!=="all"?casesTable(G[sg],{empty:"No cases at this step."}):(lpQ.length?sec("login","📂 Login done")+sec("sanc","✅ Sanctioned")+sec("disb","💰 Disbursed"):`<div class="card empty">${fq?"No case matches your search.":"No cases at Login or later yet. When a case is logged in at a bank, it moves here from Follow-up."}</div>`);
   }else if(ctab==="int"){
     // Interested = said yes on a call, lead form not filled yet. Once the form is filled the case goes to the Team Lead → Follow-up
-    h+=`<div class="row" style="margin-bottom:10px;align-items:flex-start"><div class="small mute" style="flex:1;min-width:220px">Customers ${own?"you":"they"} marked <b>Interested</b> on a call whose <b>lead form is not filled yet</b>. Fill the form and the case goes to the Team Lead – then it shows in <b>Follow-up</b>.</div>${own&&can("cases")?`<button class="btn pri sm" data-newcase>📝 Fill lead form</button>`:""}</div>`;
+    h+=`<div class="row" style="margin-bottom:10px;align-items:flex-start"><div class="small mute" style="flex:1;min-width:220px">Customers ${own?"you":"they"} marked <b>Interested</b> on a call whose <b>lead form is not filled yet</b>. Fill the form and the case goes to the Team Lead – then it shows in <b>Follow-up</b>.</div>${own&&canLeadForm()?`<button class="btn pri sm" data-newcase>📝 Fill lead form</button>`:""}</div>`;
     h+=`<div class="small" style="margin-bottom:8px">Showing <b>${esc(rangeLabel())}</b></div>`;
     h+=intNoCase.length?`<div class="card">${intNoCase.slice().sort((a,b)=>(leadAt(b)||0)-(leadAt(a)||0)).map(l=>leadRow(l)).join("")}</div>`:`<div class="card empty">Nobody waiting for a lead form in this period.${intCases.length?` Their cases are in <a class="lnk" href="#" data-ctab="fu">Follow-up</a>.`:""}</div>`;
   }else if(ctab==="rej"){
@@ -2873,7 +2873,7 @@ function aToday(){
   const over=[...act.filter(c=>fuState(c)==="none"&&fuHeld(c)&&inTL(c)).sort((a,b)=>(a.at||0)-(b.at||0)),...by("over").sort((a,b)=>a.fu-b.fu)],today=by("today"),week=by("week").sort((a,b)=>a.fu-b.fu),none=by("none").filter(c=>!fuHeld(c)).sort((a,b)=>(a.at||0)-(b.at||0));
   const cbs=S.leads.filter(l=>l.status==="cb"&&l.followUp&&l.followUp<=endT),myCbs=ME?cbs.filter(l=>l.assignedTo===ME.id).sort((a,b)=>a.followUp-b.followUp):[];
   const wide=!isTL()&&teamLeads().length>0,showTL=!isTL();
-  let h=`<div style="margin-bottom:14px"><div class="mute small">${new Date().toLocaleDateString("en-IN",{weekday:"long",day:"numeric",month:"long",year:"numeric"})}</div><div class="row" style="justify-content:space-between"><div style="font-size:20px;font-weight:700">Good day${ME?", "+esc(ME.name.split(" ")[0]):""} – here's what needs you today</div>${can("cases")?`<button class="btn pri sm" data-newcase>📝 Fill lead form</button>`:""}</div></div>`;
+  let h=`<div style="margin-bottom:14px"><div class="mute small">${new Date().toLocaleDateString("en-IN",{weekday:"long",day:"numeric",month:"long",year:"numeric"})}</div><div class="row" style="justify-content:space-between"><div style="font-size:20px;font-weight:700">Good day${ME?", "+esc(ME.name.split(" ")[0]):""} – here's what needs you today</div>${canLeadForm()?`<button class="btn pri sm" data-newcase>📝 Fill lead form</button>`:""}</div></div>`;
   h+=`<div class="stats sm"><div class="card stat"><span>Overdue follow-ups</span><b style="color:#c0392b">${over.length}</b><div class="small mute">lead cases past their date</div></div>
     <div class="card stat"><span>Due today</span><b style="color:var(--amber)">${today.length}</b><div class="small mute">lead cases to call today</div></div>
     <div class="card stat"><span>Callbacks due</span><b>${cbs.length}</b><div class="small mute">calling list, today or earlier</div></div>
