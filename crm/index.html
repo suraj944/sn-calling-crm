@@ -1462,13 +1462,28 @@ async function lcDownload(fmt){const base=`SN-CRM_Lead-cases-SM-wise_${(()=>{con
   try{const sh=lcSheets();if(fmt==="csv"){const v={sum:0,day:1,mon:view.lcMet==="n"?2:view.lcMet==="d"?3:4,list:5}[view.lcv];downloadBlob(new Blob([toCSV(sh[v][1])],{type:"text/csv;charset=utf-8"}),base+".csv");toast("Downloaded "+base+".csv");return}
     toast("Preparing Excel file…");await loadXLSX();const wb=XLSX.utils.book_new();sh.forEach(([n,rows])=>XLSX.utils.book_append_sheet(wb,sheetFrom(rows),n.slice(0,31)));XLSX.writeFile(wb,base+".xlsx");toast("Downloaded "+base+".xlsx")}
   catch(e){toast("Download failed: "+e.message)}}
+/* SM-wise detailed Excel (Suraj, 2 Dec): summary + one sheet per SM with every detail of every case + all cases in one sheet */
+const LCD_COLS=["Lead code","Lead date","SM","Customer","Mobile","Product","Amount asked (₹)","Lead type","Lead source","Lead shared by","CP name (firm)","CP person","CP contact","CP location","Handled by","Status","Step","Customer status","Bank","Banker","Banker contact","Next follow-up","Login date","Login by","Sanction date","Sanction by","Sanction amount (₹)","Disbursed date","Disbursed by","Disbursed amount (₹)","Latest remark","All remarks / history (newest first)","Last updated","Updated by"];
+const lcStep=c=>{const t=stType(c.Status);return t==="closed"?"Closed / dropped":t==="disb"?"Disbursed":["New / follow-up","Login","Sanction"][Math.min(stageOf(c),2)]};
+const lcDetRow=({c,sm})=>[c.code,c["Lead Date"],sm,c["Customer Name"],c["Contact Number"],c.Product,numOf(c["Amount Required"])||"",c["Lead Type"],c["Lead Source"],c["Lead Shared by"],c["CP Name"]||"",c["Connector Name"]||"",c["Connector Contact No"]||"",c["Connector Location"]||"",c["Team Lead"]||"Not assigned",c.Status||"New",lcStep(c),c["Customer Status"],c["Bank Name"],c["Banker Name"]||"",c["Banker Contact No"]||"",c["Next follow-up"]||"",c["Login date"]||"",c["Login by"]||"",c["Sanction date"]||"",c["Sanction by"]||"",numOf(c["Sanction amount"])||"",c["Disbursed Date"]||"",c["Disbursed by"]||"",dAmt(c)&&stType(c.Status)==="disb"?dAmt(c):(numOf(c["Disbursed amount"])||""),String(c.Remarks||"").split(" // ")[0],String(c.Remarks||"").split(" // ").join("\n"),c["Last updated"]||"",c["Updated by"]||""];
+async function lcDetailDownload(){try{toast("Preparing the SM-wise Excel file…");await loadXLSX();const all=(()=>{const keep=view.lcSt;view.lcSt="all";const x=lcCaseList();view.lcSt=keep;return x})();
+    if(!all.length)return toast("No lead cases in this period – choose a longer date range");
+    const g=new Map();all.forEach(r=>{if(!g.has(r.sm))g.set(r.sm,[]);g.get(r.sm).push(r)});const sms=[...g.entries()].sort((a,b)=>b[1].length-a[1].length);
+    const wb=XLSX.utils.book_new(),hdr=["SM","Cases","Lead","Inquiry","Active","Login","Sanction","Disbursed","Lost / closed","Amount asked (₹)","Disbursed amount (₹)","Case → disbursed %","Sheet"];
+    const used=new Set(["SM summary","All cases"]),nm=n=>{let b=String(n).replace(/[\\\/\?\*\[\]:]/g," ").replace(/\s+/g," ").trim().slice(0,28)||"SM",x=b,i=2;while(used.has(x.toLowerCase())||used.has(x)){x=b.slice(0,25)+" "+i++}used.add(x);used.add(x.toLowerCase());return x};
+    const names=sms.map(([k])=>nm(k)),row=(k,list,sheet)=>{const r=lcStat(list.map(x=>x.c));return [k,r.n,r.lead,r.inq,r.act,r.l,r.s,r.d,r.lost,Math.round(r.amt),Math.round(r.damt),r.n?Math.round(r.d/r.n*100):0,sheet]};
+    XLSX.utils.book_append_sheet(wb,sheetFrom([hdr,...sms.map(([k,l],i)=>row(k,l,names[i])),row("Total",all,""),[],["Period: "+lcLabel()+(view.lcSm!=="all"?" · SM: "+view.lcSm:"")+" · downloaded "+new Date().toLocaleString("en-IN")]]),"SM summary");
+    XLSX.utils.book_append_sheet(wb,sheetFrom([LCD_COLS,...all.map(lcDetRow)]),"All cases");
+    sms.forEach(([k,l],i)=>XLSX.utils.book_append_sheet(wb,sheetFrom([LCD_COLS,...l.map(lcDetRow)]),names[i]));
+    const f=`SN-CRM_SM-wise-lead-cases_${(()=>{const[a,b]=lcBounds();return sod(a)===sod(b)?ymd(a):ymd(a)+"_to_"+ymd(b)})()}.xlsx`;XLSX.writeFile(wb,f);toast("Downloaded "+f+" – "+sms.length+" SM sheet"+(sms.length===1?"":"s"))}
+  catch(e){toast("Download failed: "+e.message)}}
 function lcSection(){
   if(!CASES().length)return "";
   const names=[...new Set([...lcSmMap(CASES()).values()])].sort((a,b)=>a.localeCompare(b));
   const V=[["sum","SM summary"],["day","Daily"],["mon","Monthly"],["list","Case list"]];
   let h=`<div class="card pad" style="margin-bottom:12px"><div class="row" style="justify-content:space-between;gap:10px;align-items:flex-start">
     <div><h3 style="margin:0">Lead cases report – SM wise</h3><p class="small mute" style="margin:4px 0 0">Based on the Lead Cases sheet. SM = the person who filled the lead form. Cases are counted on their lead date${view.lcv==="mon"?"; disbursed on their disbursed month":""}.</p></div>
-    <div class="row"><button class="btn pri sm" id="lcX">⬇ Excel (all views)</button><button class="btn sm" id="lcC">⬇ CSV (this view)</button></div></div>
+    <div class="row"><button class="btn pri sm" id="lcD" title="Summary + one sheet for every SM with every detail of each case (dates, amounts, CP, bank, who did login / sanction / disbursal, full remarks)">⬇ SM-wise detailed Excel</button><button class="btn sm" id="lcX">⬇ Excel (all views)</button><button class="btn sm" id="lcC">⬇ CSV (this view)</button></div></div>
     <div class="row" style="margin-top:12px;gap:8px;flex-wrap:wrap"><div class="chips" style="margin:0">${V.map(([k,l])=>`<button class="chip ${view.lcv===k?"on":""}" data-lcv="${k}">${l}</button>`).join("")}</div><span class="spacer"></span>
     <select id="lcSm"><option value="all">All SMs</option>${names.map(n=>`<option ${view.lcSm===n?"selected":""}>${esc(n)}</option>`).join("")}</select>
     ${view.lcv==="mon"?`<select id="lcMet"><option value="n" ${view.lcMet==="n"?"selected":""}>New cases</option><option value="d" ${view.lcMet==="d"?"selected":""}>Disbursed cases</option><option value="amt" ${view.lcMet==="amt"?"selected":""}>Disbursed amount</option></select>
@@ -1497,7 +1512,7 @@ function lcSection(){
   return h+`</div>`}
 function bindLC(){document.querySelectorAll("[data-lcv]").forEach(b=>b.onclick=()=>{view.lcv=b.dataset.lcv;render()});
   [["#lcSm","lcSm"],["#lcSt","lcSt"],["#lcM","lcM"],["#lcMet","lcMet"]].forEach(([s,k])=>{const e=$(s);if(e)e.onchange=()=>{view[k]=e.value;render()}});
-  const x=$("#lcX"),c=$("#lcC");if(x)x.onclick=()=>lcDownload("xlsx");if(c)c.onclick=()=>lcDownload("csv")}
+  const x=$("#lcX"),c=$("#lcC"),dd=$("#lcD");if(dd)dd.onclick=()=>lcDetailDownload();if(x)x.onclick=()=>lcDownload("xlsx");if(c)c.onclick=()=>lcDownload("csv")}
 function fileStamp(){const[a,b]=rangeBounds();return sod(a)===sod(b)?ymd(a):ymd(a)+"_to_"+ymd(b)}
 function downloadBlob(blob,name){const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}
 function toCSV(rows){return "﻿"+rows.map(r=>r.map(v=>{v=String(v??"");if(/^[=+\-@]/.test(v))v="'"+v;return /[",\n]/.test(v)?`"${v.replace(/"/g,'""')}"`:v}).join(",")).join("\r\n")}
