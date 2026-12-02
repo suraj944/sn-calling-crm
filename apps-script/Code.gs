@@ -331,7 +331,7 @@ function loadAll_(me) {
     ...meetings_(me, rank_(me.role) <= rank_("Team Lead") || scope_(me) !== "own"),
     cases: (fillCodesSafe_(), cases_(me, emps)),
     ...listsOut_(),
-    transferTo: perms_(me).has("caseTransfer") || me.role === "Team Lead" ? transferTargets_(me, emps).map(x => [x.id, x.name, x.role]) : [],   // 11.31: Team Lead can transfer to anyone
+    transferTo: transferTargets_(me, emps).map(x => [x.id, x.name, x.role]), xferAll: true,   // 11.32: everyone can transfer the cases they handle · 11.31: Team Lead any case
     handTo: handTargets_(me, emps).map(x => [x.id, x.name, x.role]),
     connectors: connectorsFor_(me, emps),
     cpData: true,
@@ -933,9 +933,8 @@ function setPerms_(me, id, list) {
 }
 // Case transfer: to someone at the same or a higher level (Team Lead / Manager) – never to an Admin
 function transferTargets_(me, emps) {
-  if (me.role === "Admin" || me.role === "Team Lead") return handTargets_(me, emps);   // 11.31: a Team Lead can transfer a case to anyone (Suraj, 2 Dec)
-  return emps.filter(x => x.active && x.id !== me.id && (x.role === "Team Lead" || x.role === "Manager") &&
-    (me.role === "Admin" || rank_(x.role) <= rank_(me.role)));
+  // 11.32: everyone can transfer to anyone active (Suraj, 2 Dec "sub log ko access ka transfer do") · 11.31: Team Lead to anyone
+  return emps.filter(x => x.active && x.id !== me.id && x.role !== "Admin");
 }
 function transferCase_(me, code, to, note) {
   const sh = caseSheet_(), rows = caseRows_(), emps = emps_();
@@ -946,8 +945,9 @@ function transferCase_(me, code, to, note) {
   const holder = String(row[C_["Team Lead"]] || "").trim();
   const owner = String(row[C_["Telecaller ID"]]).trim() === me.id && (!holder || tlMatch_(holder, me));
   const admin = perms_(me).has("caseTransfer") || me.role === "Team Lead";   // 11.31
-  if (!admin && !owner) throw new Error(holder ? "This case is already with " + holder + " – only Admin can move it now" : "Only Admin can transfer this case");
-  const t = (admin ? transferTargets_(me, emps) : handTargets_(me, emps)).find(x => x.id === to);
+  const mine = !!holder && tlMatch_(holder, me);   // 11.32: whoever handles the case can transfer it to anyone
+  if (!admin && !owner && !mine) throw new Error(holder ? "This case is already with " + holder + " – only Admin can move it now" : "Only Admin can transfer this case");
+  const t = transferTargets_(me, emps).find(x => x.id === to);   // 11.32: same list for everyone
   if (!t) throw new Error(admin ? "You can only transfer a case to a Team Lead or Manager at your level or above" : "Choose someone from the list");
   if (tlMatch_(row[C_["Team Lead"]], t)) throw new Error("This case is already with " + t.name);
   const filler = emps.find(x => x.id === String(row[C_["Telecaller ID"]]).trim());
