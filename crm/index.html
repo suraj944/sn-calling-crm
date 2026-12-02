@@ -407,6 +407,7 @@ ol.tl{list-style:none;margin:6px 0 0;padding:0 0 0 14px;border-left:2px solid va
 .dp-mg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:4px 0 2px}.dp-m{height:40px}
 .dp-add{display:flex;gap:6px;align-items:flex-start;margin:8px 2px 0;padding:8px;background:#f7f8fa;border-radius:8px;font-size:12.5px;line-height:1.35;cursor:pointer}.dp-add input{margin-top:2px}
 .dp-f{display:flex;justify-content:space-between;border-top:1px solid var(--line);margin-top:8px;padding-top:6px}.dp-lk{border:0;background:transparent;color:var(--brand);font:inherit;font-weight:600;padding:6px 8px;border-radius:7px;cursor:pointer}.dp-lk:hover{background:var(--brand-soft)}.dp-lk.mute{color:var(--mute);font-weight:500}.dp-lk.mute:hover{background:#f2f3f5;color:var(--ink)}
+.cfreq{color:#c0392b;font-weight:700}.cfreqnote{color:var(--mute);margin-top:4px}.cfreqnote:empty{display:none}#cf_upd.need,#cf_fu.need{border-color:#c0392b!important;box-shadow:0 0 0 3px #fde8e6!important}
 .chip.prc-recd{color:#1e7a3c}.chip.prc-gst{color:#8a5300}.chip.prc-pend{color:#b42318}
 .chip.prc-recd.on{background:#1e7a3c;border-color:#1e7a3c;color:#fff}.chip.prc-gst.on{background:#d98e04;border-color:#d98e04;color:#fff}.chip.prc-pend.on{background:#c0392b;border-color:#c0392b;color:#fff}
 .prna{color:#b0b7c3}.prmay{color:#8a5300;background:#fff4e0;border-radius:6px;padding:1px 6px;font-weight:600;white-space:nowrap}.prnf{color:#b0b7c3;font-style:italic;font-size:13px}.prmiss{font-size:11px;color:#9a5b00;background:#fff4e0;border-radius:6px;padding:1px 6px;white-space:nowrap}
@@ -2442,9 +2443,9 @@ function openCase(code){
        <div id="cf_cpBlk" style="display:${has?"contents":"none"}">${S.cpFirm?cpI("CP Name","CP name (firm)"):""}${cpI("Connector Name",S.cpFirm?"CP person name":"CP name")}${cpI("Connector Contact No","CP contact no","tel")}${cpI("Connector Location","CP location")}</div>`})()}
     </div>
     <h4 style="margin:16px 0 8px">📝 Update &amp; next follow-up</h4>
-    ${canEd?`<div class="fubox"><div><label class="f" for="cf_upd" style="margin-top:0">Today's update <span class="mute" style="font-weight:400">– added to Remarks with today's date</span></label><input id="cf_upd" maxlength="300" style="width:100%" placeholder="e.g. Documents received, login at HDFC tomorrow">
-       <div class="small mute" style="margin-top:6px">Latest: ${esc(lastLine(c))||"no remark yet"}</div></div>
-      <div><label class="f" for="cf_fu" style="margin-top:0">Next follow-up ${caseActive(c)&&!c.fu?'<span style="color:var(--amber);font-weight:600">· not set</span>':""}</label><input type="date" id="cf_fu" value="${c.fu?ymd(c.fu):""}" style="width:100%">
+    ${canEd?`<div class="fubox"><div><label class="f" for="cf_upd" style="margin-top:0">Today's update <span class="cfreq" data-req="upd">*</span> <span class="mute" style="font-weight:400">– added to Remarks with today's date</span></label><input id="cf_upd" maxlength="300" style="width:100%" placeholder="e.g. Documents received, login at HDFC tomorrow">
+       <div class="small mute" style="margin-top:6px">Latest: ${esc(lastLine(c))||"no remark yet"}</div><div class="small cfreqnote" id="cfReqNote"></div></div>
+      <div><label class="f" for="cf_fu" style="margin-top:0">Next follow-up <span class="cfreq" data-req="fu">*</span> ${caseActive(c)&&!c.fu?'<span style="color:var(--amber);font-weight:600">· not set</span>':""}</label><input type="date" id="cf_fu" value="${c.fu?ymd(c.fu):""}" style="width:100%">
        <div class="qb">${[[0,"Today"],[1,"Tomorrow"],[3,"In 3 days"],[7,"Next week"]].map(([n,l])=>`<button class="btn" type="button" data-fq="${n}">${l}</button>`).join("")}<button class="btn" type="button" data-fq="x">Clear</button></div></div></div>`
      :`<div class="row" style="margin-bottom:10px;gap:14px">${ro("Next follow-up",c.fu?dShort(c.fu)+" · "+fuBadge(c):(caseActive(c)?'<span class="mute" style="font-weight:400">Not set</span>':"—"))}</div>`}
     <div class="card pad" style="margin-top:4px"><b>📜 History</b> <span class="small mute">– every update with its date, newest first</span>${updatesTimeline(c)}</div>
@@ -2452,7 +2453,7 @@ function openCase(code){
     ${c["Follow-up history"]?`<details style="margin-top:10px"><summary class="small"><b>Earlier follow-up history</b> <span class="mute">(from the old sheet)</span></summary><div class="small" style="margin-top:6px;white-space:pre-wrap;background:#f7f8fa;border-radius:8px;padding:8px 10px">${esc(c["Follow-up history"])}</div></details>`:""}
     <div class="small mute" style="margin-top:8px">Monthly: ${esc(c.Monthly)} · Last update ${c.upd?fmt(c.upd):"—"} by ${esc(c["Updated by"])}</div>
    </div>
-   <div class="mf">${isLead()&&can("caseRemove")?`<button class="btn" id="crm" style="margin-right:auto;color:var(--red)">🗑 Remove case</button>`:canAskRemove()?(rrPend(c.code)?`<button class="btn" id="crqc" style="margin-right:auto" title="Admin has not decided yet">⏳ Removal asked · Cancel request</button>`:`<button class="btn" id="crq" style="margin-right:auto;color:var(--red)">🗑 Ask Admin to remove</button>`):""}${canTransferCase(c)?`<button class="btn" id="ctr">${!can("caseTransfer")&&ownerCanSend(c)?((S.handTo||[]).length===1?"📤 Send to "+esc(S.handTo[0].name)+" (documents ready)":"📤 Send case (documents ready)"):"⇄ Transfer case"}</button>`:""}<button class="btn" id="mc">${canEd?"Cancel":"Close"}</button>${canEd?`<button class="btn pri" id="csave">Save case</button>`:""}</div>`;
+   <div class="mf">${isLead()&&can("caseRemove")?`<button class="btn" id="crm" style="margin-right:auto;color:var(--red)">🗑 Remove case</button>`:canAskRemove()?(rrPend(c.code)?`<button class="btn" id="crqc" style="margin-right:auto" title="Admin has not decided yet">⏳ Removal asked · Cancel request</button>`:`<button class="btn" id="crq" style="margin-right:auto;color:var(--red)">🗑 Ask Admin to remove</button>`):""}${canTransferCase(c)?`<button class="btn" id="ctr">${!canXfer()&&ownerCanSend(c)?((S.handTo||[]).length===1?"📤 Send to "+esc(S.handTo[0].name)+" (documents ready)":"📤 Send case (documents ready)"):"⇄ Transfer case"}</button>`:""}<button class="btn" id="mc">${canEd?"Cancel":"Close"}</button>${canEd?`<button class="btn pri" id="csave">Save case</button>`:""}</div>`;
   $("#modal").style.maxWidth="880px";$("#mbg").classList.add("show");$("#modal").scrollTop=0;$("#mbg").scrollTop=0;const close=()=>$("#mbg").classList.remove("show");$("#mx").onclick=close;$("#mc").onclick=close;
   if(canEd)bindLoanSteps(c);
   lakhHints();cpFirmPick("cf");
@@ -2460,12 +2461,12 @@ function openCase(code){
     const ls=$("#cf_LeadSource");if(on){if(ls&&!ls.value&&[...ls.options].some(o=>o.value==="CP"))ls.value="CP";const nm=$("#cf_CPName")||$("#cf_ConnectorName");if(nm)nm.focus()}else{["CPName","ConnectorName","ConnectorContactNo","ConnectorLocation"].forEach(k=>{const e=$("#cf_"+k);if(e)e.value=""});{const e=$("#cf_CPName");if(e&&e.cpSync)e.cpSync()}if(ls&&ls.value==="CP")ls.value=""}});
   document.querySelectorAll("[data-fq]").forEach(b=>b.onclick=()=>{const v=b.dataset.fq;$("#cf_fu").value=v==="x"?"":ymd(sod(Date.now())+(+v)*DAY+3600e3)});
   const trb=$("#ctr");if(trb)trb.onclick=async()=>{
-    const adm=can("caseTransfer")&&(S.transferTo||[]).length>0,cur=c["Team Lead"]||"",list=(adm?S.transferTo:S.handTo||[]).filter(x=>normName(x.name)!==normName(cur));
+    const adm=canXfer(),cur=c["Team Lead"]||"",list=(adm?S.transferTo:S.handTo||[]).filter(x=>normName(x.name)!==normName(cur));
     if(!list.length)return toast("There's nobody else to transfer to");
     const pr=askOk({title:(adm?"Transfer case ":"Send case ")+c.code+"?",ok:adm?"Yes, transfer":"Yes, send",body:`<b>${esc(c["Customer Name"])}</b> · ${esc(c["Contact Number"])}<div class="small mute" style="margin:2px 0 10px">Now with: <b>${esc(cur||"nobody – not assigned yet")}</b></div>
       <label class="f" for="trTo">${adm?"Transfer to":"Send to"}</label><select id="trTo" style="width:100%"><option value="">— Choose a person —</option>${peopleOptions(list,!adm?(()=>{const my=(emp(ME&&ME.id)||{}).tl,tl=list.filter(x=>x.role==="Team Lead");return my&&list.some(x=>x.id===my)?my:list.length===1?list[0].id:tl.length===1?tl[0].id:""})():"")}</select>
       <label class="f" for="trNote" style="margin-top:10px">Reason (optional)</label><textarea id="trNote" maxlength="200" style="width:100%;min-height:60px" placeholder="e.g. Customer is in Thane – Amit's area"></textarea>
-      <div class="small mute" style="margin-top:8px">The case moves to their list and a line is added to Remarks. ${!adm?"<b>After this you can still see every update, but you can't change the case.</b>":ME&&ME.role!=="Admin"?"You may stop seeing it if the telecaller isn't in your team.":""}</div>`});
+      <div class="small mute" style="margin-top:8px">The case moves to their list and a line is added to Remarks. ${!adm?"<b>After this you can still see every update, but you can't change the case.</b>":ME&&ME.role!=="Admin"?(ME.role==="Team Lead"?"After this the case leaves your list unless it is still in your team.":"You may stop seeing it if the telecaller isn't in your team."):""}</div>`});
     $("#cfmYes").disabled=!$("#trTo").value;$("#trTo").onchange=()=>$("#cfmYes").disabled=!$("#trTo").value;
     if(!await pr)return;const to=$("#trTo").value,note=$("#trNote").value.trim(),who=(list.find(x=>x.id===to)||{}).name||"";if(!to)return;
     const done=btnBusy(trb,"Transferring…");if(await write(api=>api.transferCase(c.code,to,note),"Case "+c.code+" transferred to "+who,"Transferring case "+c.code+" to "+who+"…"))close();else done()};
@@ -2482,11 +2483,23 @@ function openCase(code){
     const done=btnBusy(rqb,"Sending…");if(await write(api=>api.requestRemove(c.code,why),"Sent to Admin – "+c.code+" stays until Admin approves","Sending request…"))close();else done()};
   const rqc=$("#crqc");if(rqc)rqc.onclick=async()=>{if(await rrCancel(rrPend(c.code),rqc))close()};
   const rok=$("#rrOk"),rno=$("#rrNo");if(rok)rok.onclick=async()=>{if(await rrDecide(rrPend(c.code),true,rok))close()};if(rno)rno.onclick=async()=>{if(await rrDecide(rrPend(c.code),false,rno))close()};
+  /* Today's update + next follow-up are compulsory on every save (Suraj, 2 Dec) – not when the case is Rejected / Cancelled / Closed;
+     a Disbursed case needs the update but no next follow-up */
+  const reqOf=()=>{const st=stType((($("#cf_Status")||{}).value)||c.Status);return {upd:st!=="closed",fu:st!=="closed"&&st!=="disb",st}};
+  const reqShow=()=>{const r=reqOf();document.querySelectorAll("[data-req]").forEach(x=>{x.style.display=r[x.dataset.req]?"":"none"});const n=$("#cfReqNote");if(n)n.innerHTML=r.st==="closed"?"Status is closed – update and follow-up are optional.":r.st==="disb"?"Disbursed – no next follow-up needed.":"";
+    ["cf_upd","cf_fu"].forEach(id=>{const el=$("#"+id);if(el&&!r[id==="cf_upd"?"upd":"fu"])el.classList.remove("need")})};
+  const stSel=$("#cf_Status");if(stSel)stSel.addEventListener("change",reqShow);reqShow();
+  ["cf_upd","cf_fu"].forEach(id=>{const el=$("#"+id);if(el){el.addEventListener("input",()=>el.classList.remove("need"));el.addEventListener("change",()=>el.classList.remove("need"))}});
+  document.querySelectorAll("[data-fq]").forEach(b=>b.addEventListener("click",()=>{const f=$("#cf_fu");if(f)f.classList.remove("need")}));
   const sv=$("#csave");if(sv)sv.onclick=async()=>{const o={code:c.code};
     ["SM Name","Lead Shared by","Status","Customer Status","Product","Amount Required","Lead Type","Lead Source","Bank Name","Banker Name","Banker Contact No","Disbursed Date",...(S.cpFirm?["CP Name"]:[]),"Connector Name","Connector Contact No","Connector Location","Remarks",...(S.stages?LS_EXTRA:[])].forEach(h=>{const el=$("#cf_"+h.replace(/\W/g,""));if(el)o[h]=el.value.trim()});
     if(o.Status==="Disbursed"&&!o["Disbursed Date"])return toast("Add the disbursed date");
     const lsErr=loanStepsCheck(o);if(lsErr)return toast(lsErr);
     const fuEl=$("#cf_fu");if(fuEl)o["Next follow-up"]=fuEl.value;
+    {const updEl=$("#cf_upd");if(updEl&&fuEl){const r=reqOf(),bad=(el,msg)=>{el.classList.add("need");el.scrollIntoView({block:"center",behavior:"smooth"});el.focus();toast(msg)};
+      if(r.upd&&updEl.value.trim().length<3)return bad(updEl,"Write today's update – what happened with this case");
+      if(r.fu&&!fuEl.value)return bad(fuEl,"Choose the next follow-up date");
+      if(r.fu&&fuEl.value<ymd(new Date()))return bad(fuEl,"Next follow-up can't be in the past – choose today or later")}}
     /* history line: today's update and/or a new follow-up date, with the date and who wrote it (Suraj, 26 Nov) */
     const upd=String(($("#cf_upd")||{}).value||"").trim(),fuNew=fuEl&&fuEl.value&&fuEl.value!==(c.fu?ymd(c.fu):"")?fuEl.value:"";
     if(upd||fuNew){const d=new Date();if(o.Remarks===undefined)o.Remarks=c.Remarks||"";
@@ -3272,7 +3285,8 @@ const heldByMe=c=>{const h=holderOf(c);return !!ME&&(h?normName(h)===normName(ME
 // same rule as the server: the person it's with; the SM who filled it until they send it on; editors who see the team / everyone
 function canEditCase(c){if(!ME)return false;if(heldByMe(c))return true;return isLead()&&can("caseEdit")&&(ME.role==="Admin"||can("scopeTeam")||can("scopeAll"))}
 const ownerCanSend=c=>isMine(c)&&heldByMe(c);
-const canTransferCase=c=>(can("caseTransfer")&&(S.transferTo||[]).length>0)||(ownerCanSend(c)&&(S.handTo||[]).length>0);
+const canXfer=()=>(can("caseTransfer")||(!!ME&&ME.role==="Team Lead"))&&(S.transferTo||[]).length>0;   // Team Lead can transfer to anyone (Suraj, 2 Dec · server 11.31)
+const canTransferCase=c=>canXfer()||(ownerCanSend(c)&&(S.handTo||[]).length>0);
 const ROLE_ORDER=["Team Lead","Manager","Telecaller Executive","Sales Manager"];
 function peopleOptions(list,sel=""){   /* one plain list of names, A–Z (no role headings) */
   return list.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(x=>`<option value="${esc(x.id)}" ${x.id===sel?"selected":""}>${esc(x.name)}</option>`).join("")}

@@ -331,7 +331,7 @@ function loadAll_(me) {
     ...meetings_(me, rank_(me.role) <= rank_("Team Lead") || scope_(me) !== "own"),
     cases: (fillCodesSafe_(), cases_(me, emps)),
     ...listsOut_(),
-    transferTo: perms_(me).has("caseTransfer") ? transferTargets_(me, emps).map(x => [x.id, x.name, x.role]) : [],
+    transferTo: perms_(me).has("caseTransfer") || me.role === "Team Lead" ? transferTargets_(me, emps).map(x => [x.id, x.name, x.role]) : [],   // 11.31: Team Lead can transfer to anyone
     handTo: handTargets_(me, emps).map(x => [x.id, x.name, x.role]),
     connectors: connectorsFor_(me, emps),
     cpData: true,
@@ -933,7 +933,7 @@ function setPerms_(me, id, list) {
 }
 // Case transfer: to someone at the same or a higher level (Team Lead / Manager) – never to an Admin
 function transferTargets_(me, emps) {
-  if (me.role === "Admin") return handTargets_(me, emps);
+  if (me.role === "Admin" || me.role === "Team Lead") return handTargets_(me, emps);   // 11.31: a Team Lead can transfer a case to anyone (Suraj, 2 Dec)
   return emps.filter(x => x.active && x.id !== me.id && (x.role === "Team Lead" || x.role === "Manager") &&
     (me.role === "Admin" || rank_(x.role) <= rank_(me.role)));
 }
@@ -945,7 +945,7 @@ function transferCase_(me, code, to, note) {
   if (!canSeeCase_(me, row, emps, teamFor_(me, emps))) throw new Error("This case isn't in your team");
   const holder = String(row[C_["Team Lead"]] || "").trim();
   const owner = String(row[C_["Telecaller ID"]]).trim() === me.id && (!holder || tlMatch_(holder, me));
-  const admin = perms_(me).has("caseTransfer");
+  const admin = perms_(me).has("caseTransfer") || me.role === "Team Lead";   // 11.31
   if (!admin && !owner) throw new Error(holder ? "This case is already with " + holder + " – only Admin can move it now" : "Only Admin can transfer this case");
   const t = (admin ? transferTargets_(me, emps) : handTargets_(me, emps)).find(x => x.id === to);
   if (!t) throw new Error(admin ? "You can only transfer a case to a Team Lead or Manager at your level or above" : "Choose someone from the list");
