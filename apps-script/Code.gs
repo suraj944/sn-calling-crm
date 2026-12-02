@@ -352,7 +352,7 @@ function loadAll_(me) {
     connectors: connectorsFor_(me, emps),
     cpData: true,
     pagePerms: true,
-    leadForm: true, cpLead: true, meetLoc: true, keepLead: true, fwNoShared: true, phoneEdit: true, cpShared: true, pinView: true, sharedLoan: true, stageNew: true, cpFirm: true, cpFirms: cpFirms_(), removeReq: canAskRemove_(me) || me.role === "Admin", removeReqs: removeReqsFor_(me), payReg: payoutReg_(me), payEdit: true, connInt: true, smSee: true, connVisit: true, connRem: true,   // 11.29 · 11.30 payEdit ·   // 11.28: Team Lead asks Admin to remove a case · 11.27: CP firm drop-down from the "CP List" tab · 11.26: CP name (firm) + CP person name · 11.25: new case at its step; field SM leads = Own field work · 11.24: Lead Shared by sees their cases · 11.23: Admin sees PINs · 11.21: CP details when Lead Shared by = CP · 11.20: add a missing customer number in the case window · 11.19: no "Lead Shared by" for SM - Field work · 11.18: whoever fills the lead form can keep it until documents come · 11.17: Location in field work, CP in the lead form · 11.16: "SM - Field work" role and the "Fill the lead form" permission                                  // Admin can switch each tab on / off, incl. a person's own page tabs (11.15+)                                     // this server knows "CP data" contacts (11.13+)
+    leadForm: true, cpLead: true, meetLoc: true, keepLead: true, fwNoShared: true, phoneEdit: true, cpShared: true, pinView: true, sharedLoan: true, stageNew: true, cpFirm: true, cpFirms: cpFirms_(), removeReq: canAskRemove_(me) || me.role === "Admin", removeReqs: removeReqsFor_(me), payReg: payoutReg_(me), payEdit: true, connInt: true, smSee: true, connVisit: true, connRem: true, mis: misData_(me),   // 11.29 · 11.30 payEdit ·   // 11.28: Team Lead asks Admin to remove a case · 11.27: CP firm drop-down from the "CP List" tab · 11.26: CP name (firm) + CP person name · 11.25: new case at its step; field SM leads = Own field work · 11.24: Lead Shared by sees their cases · 11.23: Admin sees PINs · 11.21: CP details when Lead Shared by = CP · 11.20: add a missing customer number in the case window · 11.19: no "Lead Shared by" for SM - Field work · 11.18: whoever fills the lead form can keep it until documents come · 11.17: Location in field work, CP in the lead form · 11.16: "SM - Field work" role and the "Fill the lead form" permission                                  // Admin can switch each tab on / off, incl. a person's own page tabs (11.15+)                                     // this server knows "CP data" contacts (11.13+)
     stages: true,                                     // case window can save login / sanction dates and amounts (11.14+)
     ...perfOut_(me, emps, allLogs),
     serverTime: now_()
@@ -1052,6 +1052,17 @@ function removeCase_(me, code, by) {
 /* ---------------- 11.29: Payout Register (Suraj, 30 Nov) ----------------
    The company's real disbursal + payout sheet (DSA, payout %, revenue, GST, TDS, payment received…) lives in the
    "Payout Register" tab. The CRM only READS it, and only Admin gets it (it has revenue and bank account details). */
+// 11.38: "MIS" tab = the team's master business sheet (lead → disbursal, payout type, fees, tranches) – Admin only, read as raw values (dates → yyyy-mm-dd)
+function misData_(me) {
+  if (!me || me.role !== "Admin") return null;
+  try {
+    const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName("MIS"); if (!sh) return null;
+    const lr = sh.getLastRow(), lc = sh.getLastColumn(); if (lr < 2 || lc < 1) return null;
+    const v = sh.getRange(1, 1, lr, lc).getValues(), tz = "Asia/Kolkata";
+    const cv = x => x instanceof Date ? Utilities.formatDate(x, tz, "yyyy-MM-dd") : x;
+    return { h: v[0].map(x => String(x).replace(/\s+/g, " ").trim()), rows: v.slice(1).filter(r => r.some(x => String(x).trim() !== "")).map(r => r.map(cv)) };
+  } catch (e) { return null; }
+}
 function payoutReg_(me) {
   if (!me || me.role !== "Admin") return null;
   try {
