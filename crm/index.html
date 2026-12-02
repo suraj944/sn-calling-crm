@@ -409,6 +409,11 @@ ol.tl{list-style:none;margin:6px 0 0;padding:0 0 0 14px;border-left:2px solid va
 .dp-f{display:flex;justify-content:space-between;border-top:1px solid var(--line);margin-top:8px;padding-top:6px}.dp-lk{border:0;background:transparent;color:var(--brand);font:inherit;font-weight:600;padding:6px 8px;border-radius:7px;cursor:pointer}.dp-lk:hover{background:var(--brand-soft)}.dp-lk.mute{color:var(--mute);font-weight:500}.dp-lk.mute:hover{background:#f2f3f5;color:var(--ink)}
 .cfreq{color:#c0392b;font-weight:700}.cfreqnote{color:var(--mute);margin-top:4px}.cfreqnote:empty{display:none}#cf_upd.need,#cf_fu.need{border-color:#c0392b!important;box-shadow:0 0 0 3px #fde8e6!important}
 .seg-int button.on[data-v="Interested"]{background:#1e7a3c;border-color:#1e7a3c;color:#fff}.seg-int button.on[data-v="Not interested"]{background:#c0392b;border-color:#c0392b;color:#fff}
+.ci-card{min-width:260px}@media(max-width:640px){.ci-card{grid-column:1/-1;min-width:0}}.ci-top{display:flex;align-items:baseline;gap:6px;margin-top:4px}.ci-top b{margin:0}.stat .ci-of{font-size:12.5px;color:var(--mute)}
+.ci-bar{display:flex;height:6px;border-radius:4px;overflow:hidden;background:#eef0f4;margin:8px 0 8px;gap:2px}.ci-bar i{display:block;height:100%}
+.ci-legend{display:flex;flex-wrap:wrap;gap:4px 10px}.ci-lg{display:inline-flex;align-items:center;gap:6px;border:0;background:transparent;padding:2px 4px;margin:0 -4px;border-radius:6px;font:inherit;font-size:12px;color:var(--ink);cursor:pointer}.ci-lg:hover{background:#f2f4f8}.ci-lg.on{background:#eef3ff;box-shadow:inset 0 0 0 1px #c8d6fa}
+.stat .ci-lg b{display:inline;font-size:12px;margin:0}.stat .ci-top b{font-size:24px}
+.ci-lg i{width:8px;height:8px;border-radius:2px;display:inline-block}.ci-lg b{font-weight:700;font-variant-numeric:tabular-nums}
 .chip.prc-recd{color:#1e7a3c}.chip.prc-gst{color:#8a5300}.chip.prc-pend{color:#b42318}
 .chip.prc-recd.on{background:#1e7a3c;border-color:#1e7a3c;color:#fff}.chip.prc-gst.on{background:#d98e04;border-color:#d98e04;color:#fff}.chip.prc-pend.on{background:#c0392b;border-color:#c0392b;color:#fff}
 .prna{color:#b0b7c3}.prmay{color:#8a5300;background:#fff4e0;border-radius:6px;padding:1px 6px;font-weight:600;white-space:nowrap}.prnf{color:#b0b7c3;font-style:italic;font-size:13px}.prmiss{font-size:11px;color:#9a5b00;background:#fff4e0;border-radius:6px;padding:1px 6px;white-space:nowrap}
@@ -2077,7 +2082,8 @@ const connIntPill=v=>v==="Interested"?'<span class="pill conn-y">👍 Interested
 const cnm=x=>String(x||"").trim().toLowerCase().replace(/\s+/g," "),connMine=(k,e)=>k.smId===e.id||cnm(k.sm)===cnm(e.name);
 function aConn(whoId){const all=S.conns||[],who=whoId?emp(whoId):null,base=who?all.filter(k=>connMine(k,who)):all;
   const f=view.connF||(view.connF={q:"",sm:"",sig:"",int:""}),q=f.q.trim().toLowerCase(),qd=q.replace(/\D/g,"");
-  const L=base.filter(k=>inRangeAll(k.dateT)&&(!f.sm||k.sm===f.sm)&&(!f.sig||(f.sig==="Yes"?k.signed==="Yes":k.signed!=="Yes"))&&(!f.int||(f.int==="none"?!k.interest:k.interest===f.int))&&srch(q,[k.name,k.area,k.connType,k.sm,k.id],[k.phone]))
+  const Li=base.filter(k=>inRangeAll(k.dateT)&&(!f.sm||k.sm===f.sm)&&(!f.sig||(f.sig==="Yes"?k.signed==="Yes":k.signed!=="Yes"))&&srch(q,[k.name,k.area,k.connType,k.sm,k.id],[k.phone])),   // Li = everything but the Interest filter (for the Interest card)
+    L=Li.filter(k=>!f.int||(f.int==="none"?!k.interest:k.interest===f.int))
     .sort((a,b)=>(b.dateT-a.dateT)||String(b.id).localeCompare(String(a.id),undefined,{numeric:true}));
     const ck=k=>String(k.phone).replace(/\D/g,"").slice(-10)||k.name.toLowerCase(),uq=list=>new Set(list.map(ck)).size;
   const latest=list=>{const m=new Map();[...list].sort((a,b)=>b.dateT-a.dateT).forEach(k=>{if(!m.has(ck(k)))m.set(ck(k),k)});return[...m.values()]};   // a connector met twice counts once (latest meeting)
@@ -2087,10 +2093,15 @@ function aConn(whoId){const all=S.conns||[],who=whoId?emp(whoId):null,base=who?a
   const dt=d=>d?new Date(d).toLocaleDateString("en-IN",{day:"2-digit",month:"short",year:"numeric"}):"—";
   let h=rangeBar()+`<div class="card pad conn-top"><div class="conn-hd"><div><h3 style="margin:0">${esc(title)}</h3><div class="small mute">Every connector met – who they are, how much business they do and the payout talk. Click a row to edit.</div></div>
     <div class="conn-btns"><button class="btn sm" id="connXl">⬇ Excel</button><button class="btn pri" id="connAdd">+ Add connector</button></div></div>
-   <div class="stats conn-stats"><div class="card stat"><span>Connectors</span><b>${uq(L)}</b><div class="small mute">${L.length} meeting${L.length===1?"":"s"}${L.length!==base.length?" · of "+base.length+" in total":""}${S.connInt?` · <span style="color:var(--green)">${L.filter(k=>k.interest==="Interested").length} interested</span> · <span style="color:var(--red)">${L.filter(k=>k.interest==="Not interested").length} not</span>`:""}</div></div>
+   <div class="stats conn-stats"><div class="card stat"><span>Connectors</span><b>${uq(L)}</b><div class="small mute">${L.length} meeting${L.length===1?"":"s"}${L.length!==base.length?" · of "+base.length+" in total":""}</div></div>
     <div class="card stat"><span>Contract signed</span><b>${sig}</b><div class="small mute">${L.length?Math.round(sig/L.length*100)+"% of them":"—"}</div></div>
     <div class="card stat"><span>Their business / month</span><b>${fmtL(biz)}</b><div class="small mute">each connector once · lower figure of a range</div></div>
-    <div class="card stat"><span>Files / month</span><b>${fl}</b><div class="small mute">total · lower figure of a range</div></div></div>
+    <div class="card stat"><span>Files / month</span><b>${fl}</b><div class="small mute">total · lower figure of a range</div></div>
+    ${S.connInt?(()=>{const U=latest(Li),n=U.length,yi=U.filter(k=>k.interest==="Interested").length,ni=U.filter(k=>k.interest==="Not interested").length,nm=n-yi-ni,pc=x=>n?(x/n*100).toFixed(2):0;
+      const it=(k,c,l,v)=>`<button type="button" class="ci-lg ${f.int===k?"on":""}" data-cint="${k}" title="Show only: ${l}"><i style="background:${c}"></i>${l}<b>${v}</b></button>`;
+      return `<div class="card stat ci-card"><span>Interest</span><div class="ci-top"><b>${yi}</b><span class="ci-of">interested of ${n}</span></div>
+        <div class="ci-bar" role="img" aria-label="${yi} interested, ${ni} not interested, ${nm} not marked">${yi?`<i style="width:${pc(yi)}%;background:#1e7a3c"></i>`:""}${ni?`<i style="width:${pc(ni)}%;background:#c0392b"></i>`:""}${nm?`<i style="width:${pc(nm)}%;background:#d6dbe3"></i>`:""}</div>
+        <div class="ci-legend">${it("Interested","#1e7a3c","Interested",yi)}${it("Not interested","#c0392b","Not interested",ni)}${it("none","#b8bfcb","Not marked",nm)}</div></div>`})():""}</div>
    <div class="conn-flt"><div class="sbox" style="flex:1 1 240px"><input id="connQ" type="search" enterkeyhint="search" autocomplete="off" placeholder="Search name, number, area, type…" value="${esc(f.q)}"><button type="button" class="btn sbtn" data-sgo="connQ">🔍 Search</button></div>
     ${who?"":`<select id="connSm"><option value="">All SMs</option>${sms.map(n=>`<option ${f.sm===n?"selected":""}>${esc(n)}</option>`).join("")}</select>`}
     <select id="connSig"><option value="">Contract: all</option><option value="Yes" ${f.sig==="Yes"?"selected":""}>Contract signed</option><option value="No" ${f.sig==="No"?"selected":""}>Not signed yet</option></select>
@@ -2109,7 +2120,7 @@ function bindConn(){bindRange();const on=(s,ev,f)=>{const el=$(s);if(el)el[ev]=f
   on("#connAdd","onclick",()=>openConn(null));
   wireSearch("connQ",v=>{f.q=v});
   on("#connSm","onchange",e=>{f.sm=e.target.value;render()});
-  document.querySelectorAll("[data-connsm]").forEach(tr=>{const go=()=>{f.sm=f.sm===tr.dataset.connsm?"":tr.dataset.connsm;render()};tr.onclick=go;tr.onkeydown=e=>{if(e.key==="Enter")go()}});on("#connSig","onchange",e=>{f.sig=e.target.value;render()});on("#connInt","onchange",e=>{f.int=e.target.value;render()});
+  document.querySelectorAll("[data-connsm]").forEach(tr=>{const go=()=>{f.sm=f.sm===tr.dataset.connsm?"":tr.dataset.connsm;render()};tr.onclick=go;tr.onkeydown=e=>{if(e.key==="Enter")go()}});on("#connSig","onchange",e=>{f.sig=e.target.value;render()});on("#connInt","onchange",e=>{f.int=e.target.value;render()});document.querySelectorAll("[data-cint]").forEach(b=>b.onclick=()=>{f.int=f.int===b.dataset.cint?"":b.dataset.cint;render()});
   document.querySelectorAll("[data-conn]").forEach(tr=>{tr.onclick=()=>openConn(tr.dataset.conn);tr.onkeydown=e=>{if(e.key==="Enter")openConn(tr.dataset.conn)}});
   on("#connXl","onclick",async()=>{const L=view.connL||[];if(!L.length){toast("Nothing to download");return}await loadXLSX();const wb=XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb,sheetFrom([["Date","SM Name","Meeting Type","Connector Type","Name of The Connector","Contact no of the Connector","Current business per month (Value)","No of Files per month","Area of Operation","Current Payout","Payout from?","Expected payout","Contract form Signed","Interested?","Connector ID"],
