@@ -2600,7 +2600,7 @@ function aAcc(){const A=misSheetRows(),f=view.acc||(view.acc={q:"",k:"all"});
   const codes=new Set(A.map(o=>o.code).filter(Boolean)),names=new Set(A.map(o=>normName(o.cu)));
   const todo=CASES().filter(c=>(stType(c.Status)==="disb"||(!!c.disbD&&stType(c.Status)!=="closed"))&&!codes.has(c.code)&&!names.has(normName(c["Customer Name"]))).sort((a,b)=>(b.disbD||0)-(a.disbD||0));
   const isD=o=>/disburs/i.test(o.st)||o.disb>0,trk=o=>!!o.upd||o.rcv>0||o.cpaid>0,due=o=>trk(o)&&o.exp>1&&o.exp-o.rcv>1,cdue=o=>trk(o)&&o.cfee-o.cpaid>1,miss=o=>isD(o)&&(!o.dsa||misNA(o.dsa)||!(o.fn||o.fg)||!o.pt);
-  const K=[["all","All entries",A.length],["due","💰 Payout to receive",A.filter(due).length],["miss","⚠ Details missing",A.filter(miss).length],["cp","🤝 Connector to pay",A.filter(cdue).length]];
+  const K=[["all","All entries",A.length],["due","💰 Payout to receive",A.filter(due).length],["cp","🤝 Connector to pay",A.filter(cdue).length]];
   const q=f.q.trim().toLowerCase(),L=A.filter(o=>f.k==="due"?due(o):f.k==="miss"?miss(o):f.k==="cp"?cdue(o):true).filter(o=>!q||[o.sr,o.cu,o.sm,o.bank,o.dsa,o.con,o.firm,o.code].join(" ").toLowerCase().includes(q))
     .sort((a,b)=>(b.upd||"").localeCompare(a.upd||"")||(+b.sr||0)-(+a.sr||0));
   const R=x=>x?fmtL(x):'<span class="mute">—</span>',dd=s=>s?new Date(s+"T12:00").toLocaleDateString("en-IN",{day:"2-digit",month:"short",year:"2-digit"}):"";
