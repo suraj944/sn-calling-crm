@@ -513,6 +513,7 @@ ol.tl{list-style:none;margin:6px 0 0;padding:0 0 0 14px;border-left:2px solid va
 .aechks{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px}.aechk{display:flex;gap:8px;align-items:flex-start;border:1px solid var(--line);background:#fff;border-radius:9px;padding:7px 10px;cursor:pointer;min-width:200px}.aechk input{margin-top:3px;width:auto}.aechk b{display:block;font-size:13px}.aechk small{display:block;color:#8a90a0;font-size:11.5px}
 .aedue{font-size:12.5px;color:#3d4350;margin-top:8px;padding-top:8px;border-top:1px dashed #e6e9f0}
 .aecard{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px;background:#f7f8fc}
+@keyframes mshake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}#modal.mshake{animation:mshake .25s ease 2}@media(prefers-reduced-motion:reduce){#modal.mshake{animation:none}}
 </style>
 </head>
 <body>
@@ -3772,7 +3773,8 @@ function openLead(id,fromCall){
     const ok=await write(api=>api.logCall(l.id,M.out,$("#rem").value.trim(),fu,by),M.out==="int"&&!caseOf(l.id)&&S.srv2?"Call logged · lead case opened for the Team Lead":"Call logged",M.out==="int"&&!caseOf(l.id)&&S.srv2?"Saving call and opening lead case…":"Saving call…");
     if(ok)close();else{btn.disabled=false;btn.textContent="Save call log"}};
 }
-$("#mbg").onclick=e=>{if(e.target.id==="mbg")$("#mbg").classList.remove("show")};
+/* a click outside the white box no longer closes it – typed details were lost (Suraj, 3 Dec). Close with × / Cancel / Close. */
+$("#mbg").onclick=e=>{if(e.target.id!=="mbg")return;const m=$("#modal");m.classList.remove("mshake");void m.offsetWidth;m.classList.add("mshake");toast("Press × or Cancel to close")};
 $("#cfgBtn").style.display="none";
 
 render();connect();
