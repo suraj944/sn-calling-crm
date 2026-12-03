@@ -513,6 +513,9 @@ ol.tl{list-style:none;margin:6px 0 0;padding:0 0 0 14px;border-left:2px solid va
 .aechks{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px}.aechk{display:flex;gap:8px;align-items:flex-start;border:1px solid var(--line);background:#fff;border-radius:9px;padding:7px 10px;cursor:pointer;min-width:200px}.aechk input{margin-top:3px;width:auto}.aechk b{display:block;font-size:13px}.aechk small{display:block;color:#8a90a0;font-size:11.5px}
 .aedue{font-size:12.5px;color:#3d4350;margin-top:8px;padding-top:8px;border-top:1px dashed #e6e9f0}
 .mbsteps{display:grid;grid-template-columns:repeat(4,1fr);gap:0;margin-top:12px}.mbst{position:relative;padding:14px 6px 0;text-align:center;font-size:12.5px;color:#8a90a0}.mbst i{position:absolute;top:3px;left:50%;width:10px;height:10px;margin-left:-5px;border-radius:50%;background:#d5dae3}.mbst:before{content:"";position:absolute;top:7px;left:0;right:0;height:2px;background:#e3e7ee;z-index:0}.mbst:first-child:before{left:50%}.mbst:last-child:before{right:50%}.mbst i{z-index:1}.mbst.on i{background:var(--green)}.mbst b{display:block;color:#3d4350;font-size:13px}.mbst.on b{color:#1b2430}.mbst span,.mbst small{display:block}.mbst small{color:#3d4350;font-weight:600}
+#modal.aevwm .aeedit{display:none}#modal:not(.aevwm) .aevw{display:none}
+#modal.aeview .aebody input:disabled,#modal.aeview .aebody select:disabled,#modal.aeview .aebody textarea:disabled{background:#f8f9fb;color:#1b2430;opacity:1;-webkit-text-fill-color:#1b2430;cursor:default}
+#modal.aeview .aeseg button:disabled{cursor:default}#modal.aeview .aeseg button:disabled:not(.on){color:#a0a6b4}#modal.aeview #aeFill{display:none}
 .aecard{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px;background:#f7f8fc}
 @keyframes mshake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}#modal.mshake{animation:mshake .25s ease 2}@media(prefers-reduced-motion:reduce){#modal.mshake{animation:none}}
 </style>
@@ -2570,7 +2573,7 @@ function aeFromCase(c){const P=S.payReg?(prLinks().byCode.get(c.code)||[]):[],p0
 function aeVals(o){if(!o)return {};const r=aeRaw(o),v={};AE_ALL.forEach(([k,h,t])=>{const x=r[k];v[k]=t==="date"?aeD(x):t==="pct"?aeP(x):t==="amt"?aeN(x):t==="sel"||t==="seg"||t==="area"||t==="chk"?String(x==null?"":x).trim():aeTxt(x)});return v}
 
 /* the form – opened for a new entry, an existing MIS entry (o) or a CRM case (c) */
-function openAcc(o,c,pre){if(!canAcc())return toast("Only Admin or the accounts team can fill this");
+function openAcc(o,c,pre,vw){if(!canAcc()&&!vw)return toast("Only Admin or the accounts team can fill this");
   if(!o&&c){const ex=aeFor(c);if(ex)o=ex}
   const edit=!!(o&&o.src!=="crm"&&o._rn),v=edit?aeVals(o):pre?Object.assign(c?aeFromCase(c):{},Object.fromEntries(Object.entries(pre).filter(([k,x])=>x!==""&&x!=null))):c?aeFromCase(c):{st:"Disbursed",pt:"Net",dsa:"SN Financial Services"};if(edit&&!v.code&&c)v.code=c.code;if(!v.pt)v.pt="Net";
   const A=misSheetRows(),uq=(k,extra=[])=>[...new Set([...extra,...A.map(x=>x[k]).filter(x=>x&&!misNA(x))])].sort((a,b)=>String(a).localeCompare(String(b)));
@@ -2590,15 +2593,16 @@ function openAcc(o,c,pre){if(!canAcc())return toast("Only Admin or the accounts 
       <div class="aepay aepay2"><div class="aepayh">🤝 Money SN paid to the connector</div><div class="aeg">${F.slice(5).map(fld).join("")}</div><div class="aedue" id="aeDue_cpaid"></div></div></section>`;
     return `<section class="aesec${t==="Remarks"?" aesec-rem":""}">${t==="Remarks"?"":`<header><span class="aen">${i+1}</span><div><b>${t}</b><small>${sub}</small></div></header>`}<div class="aeg">${F.map(fld).join("")}</div></section>`};
   const title=v.cu||(c&&c["Customer Name"])||"New case";
-  $("#modal").innerHTML=`<div class="mh"><div class="av">🧾</div><div><div style="font-weight:700">Accounts entry · <span id="aeTitle">${esc(title)}</span></div><div class="small mute">${edit?`Sr ${esc(o.sr)} in the MIS tab${o.upd?" · last updated "+esc(o.upd):""}`:pre?`New entry from Payout Register Sr ${esc(pre._sr)}${c?" · lead case "+esc(c.code):""} – check the filled boxes and add the rest`:c?`New entry for lead case ${esc(c.code)} – check the filled boxes and add the rest`:"New entry – saves as a new row of the MIS tab"}</div></div><button class="x" id="mx">×</button></div>
+  $("#modal").innerHTML=`<div class="mh"><div class="av">🧾</div><div><div style="font-weight:700">Accounts entry · <span id="aeTitle">${esc(title)}</span></div><div class="small mute">${edit?`Sr ${esc(o.sr)} in the MIS tab${o.upd?" · last updated "+esc(o.upd):""}`:pre&&vw?`Payout Register Sr ${esc(pre._sr)}${c?" · lead case "+esc(c.code):""}`:pre?`New entry from Payout Register Sr ${esc(pre._sr)}${c?" · lead case "+esc(c.code):""} – check the filled boxes and add the rest`:c?`New entry for lead case ${esc(c.code)} – check the filled boxes and add the rest`:"New entry – saves as a new row of the MIS tab"}</div></div><button class="x" id="mx">×</button></div>
     <div class="mb aebody">${Object.entries(LS).map(([k,L])=>`<datalist id="ael_${k}">${L.map(x=>`<option value="${esc(x)}">`).join("")}</datalist>`).join("")}
       <div class="aegrid"><div class="aemain">${AE_SEC.map(sec).join("")}</div>
       <aside class="aesum"><div class="aesumc"><div class="aesh">Live calculation</div><div class="small mute" id="aeRule"></div>
         <dl><dt>Total disbursed</dt><dd id="sDisb">—</dd><dt>Pending disbursal</dt><dd id="sPend">—</dd></dl>
         <dl class="aemoney"><dt>SN revenue</dt><dd id="sRev">—</dd><dt>Connector payout</dt><dd id="sCp">—</dd><dt class="aenet">Net revenue</dt><dd class="aenet" id="sNet">—</dd></dl>
         <dl><dt id="sExpR" style="display:none;grid-column:1/-1;margin:0"><span style="display:flex;justify-content:space-between;gap:10px"><span>Payout due</span><b id="sExp" style="color:#1b2430">—</b></span><small class="mute" id="sExpN" style="display:block;font-weight:400"></small></dt><dt>Payout received</dt><dd id="sRcv">—</dd><dt>Still to receive</dt><dd id="sBal">—</dd><dt>Connector still to pay</dt><dd id="sCpd">—</dd></dl>
-        <div class="small mute" style="margin-top:10px">Saved in the <b>MIS</b> tab of the Google Sheet and shown in 📊 Business MIS.</div></div></aside></div></div>
-    <div class="mf"><span class="small mute" style="margin-right:auto"><b class="aereq">*</b> needed · everything else can be filled later</span><button class="btn" id="aeCancel">Cancel</button><button class="btn pri" id="aeSave">💾 ${edit?"Save changes":"Save entry"}</button></div>`;
+        <div class="small" id="aeRevChk" style="margin-top:10px;display:none;background:#fff8e6;border:1px solid #f2d79b;color:#7a4b00;border-radius:8px;padding:6px 8px"></div><div class="small mute" style="margin-top:10px">Saved in the <b>MIS</b> tab of the Google Sheet and shown in 📊 Business MIS.</div></div></aside></div></div>
+    <div class="mf"><span class="small mute aeedit" style="margin-right:auto"><b class="aereq">*</b> needed · everything else can be filled later</span><button class="btn aeedit" id="aeCancel">Cancel</button><button class="btn pri aeedit" id="aeSave">💾 ${edit?"Save changes":"Save entry"}</button>
+      ${vw?`<span class="small mute aevw" style="margin-right:auto">${edit?"Accounts entry saved in the MIS tab":"Not saved as an accounts entry yet – press ✏ Edit to fill the rest and save"}</span>${vw.pr!=null?`<button class="btn aevw" data-vwpr="${vw.pr}">📒 Payout Register details</button>`:""}${vw.code?`<button class="btn aevw" data-vwcase="${esc(vw.code)}">Open lead case</button>`:vw.pr!=null&&canLeadForm()?`<button class="btn aevw" data-vwnew="${vw.pr}">➕ Add in CRM</button>`:""}${canAcc()?`<button class="btn pri aevw" id="aeVwEdit">✏ Edit</button>`:""}<button class="btn aevw" id="aeVwClose">Close</button>`:""}</div>`;
   $("#modal").style.maxWidth="1120px";$("#mbg").classList.add("show");$("#modal").scrollTop=0;const close=()=>$("#mbg").classList.remove("show");$("#mx").onclick=close;$("#aeCancel").onclick=close;
   const I=k=>$("#ae_"+k),val=k=>{if(k==="pt"){const b=document.querySelector('.aeseg button.on');return b?b.dataset.v:""}const e=I(k);return !e?"":e.type==="checkbox"?(e.checked?"Yes":""):e.value.trim()},n=k=>numOf(val(k)),p=k=>{const x=parseFloat(val(k).replace(/[%\s]/g,""));return isFinite(x)?x/100:0};
   document.querySelectorAll("#modal [data-t=date]").forEach(e=>datePick(e,{}));
@@ -2618,13 +2622,20 @@ function openAcc(o,c,pre){if(!canAcc())return toast("Only Admin or the accounts 
     $("#sCpd").textContent=cfee?(cb>1?rupee(cb):"✓ Paid"):"—";$("#sCpd").className=cfee&&cb>1?"aeamber":cfee?"aeok":"";
     ["fn","fg"].forEach(k=>{const e=I(k);if(e)e.closest(".aefld").classList.toggle("aedim",k===(gross?"fn":"fg"))});
     document.querySelectorAll("#modal [data-h]").forEach(h=>{const x=n(h.dataset.h);h.textContent=x>=1e5?fmtL(x):""});
-    $("#aeTitle").textContent=val("cu")||title};
+    $("#aeTitle").textContent=val("cu")||title;
+    const pr=pre&&pre._rev,rc=$("#aeRevChk");if(rc){const show=pr&&rev&&Math.abs(pr-rev)>1;rc.style.display=show?"":"none";if(show)rc.innerHTML=`⚠ Payout Register says SN revenue <b>${rupee(pr)}</b> – here it works out to ${rupee(rev)}. Check the fee % or the disbursed amount.`}};
   document.querySelectorAll("#modal [data-k]").forEach(e=>{e.addEventListener("input",()=>{e.classList.remove("need");calc()});e.addEventListener("change",calc)});
   document.querySelectorAll("#modal [data-t=amt]").forEach(e=>e.addEventListener("blur",()=>{if(e.value.trim())e.value=aeN(e.value)||e.value}));
   document.querySelectorAll(".aeseg button").forEach(b=>b.onclick=()=>{document.querySelectorAll(".aeseg button").forEach(x=>x.classList.toggle("on",x===b));calc()});
   $("#aeFill").onclick=()=>{const code=val("code").toUpperCase().replace(/^(\d+)$/,"SNFS-$1");const cc=CASES().find(x=>x.code===code);if(!cc)return toast(code?code+" is not in your lead cases":"Type a lead code like SNFS-115");
     const f=aeFromCase(cc);let k0=0;Object.entries(f).forEach(([k,x])=>{const e=I(k);if(e&&x&&!e.value.trim()){e.value=x;k0++}});I("code").value=code;calc();toast(k0?`Filled ${k0} empty box${k0===1?"":"es"} from ${code}`:"Nothing new to fill from "+code)};
   calc();
+  /* view mode (Suraj, 3 Dec): the same format, filled in, read-only – ✏ Edit unlocks it */
+  if(vw){const M=$("#modal"),lock=on=>{M.classList.toggle("aeview",on);M.querySelectorAll(".aebody input,.aebody select,.aebody textarea,.aeseg button,#aeFill").forEach(e=>{e.disabled=on;if(e.placeholder!==undefined&&e.tagName!=="BUTTON"){if(on){e.dataset.ph=e.placeholder;e.placeholder=e.type==="checkbox"?"":"—"}else if(e.dataset.ph!=null)e.placeholder=e.dataset.ph}})};lock(true);
+    $("#aeVwClose").onclick=close;const ed=$("#aeVwEdit");if(ed)ed.onclick=()=>{lock(false);M.classList.remove("aevwm");I("cu").focus()};M.classList.add("aevwm");
+    M.querySelectorAll("[data-vwpr]").forEach(b=>b.onclick=()=>openPayReg(b.dataset.vwpr));M.querySelectorAll("[data-vwcase]").forEach(b=>b.onclick=()=>{close();openCase(b.dataset.vwcase)});M.querySelectorAll("[data-vwnew]").forEach(b=>b.onclick=()=>prNewLead(b.dataset.vwnew));
+    $("#aeCancel").onclick=close}
+  else $("#modal").classList.remove("aeview","aevwm");
   $("#aeSave").onclick=async()=>{if(!val("cu")){I("cu").classList.add("need");I("cu").focus();return toast("Customer name is needed")}
     const bad=[...document.querySelectorAll("#modal [data-t=date]")].find(e=>e.value.trim()&&!dpParse(e.value));if(bad){bad.classList.add("need");bad.focus();return toast("Pick the date from the calendar")}
     const td=ymd(Date.now()),fut=[...document.querySelectorAll("#modal [data-t=date]")].find(e=>e.value.trim()&&ymd(dpParse(e.value))>td);if(fut){fut.classList.add("need");fut.focus();return toast("Dates can't be in the future – today is "+dpFmt(new Date()))}
@@ -3014,11 +3025,11 @@ function openPayReg(i,edit){const o=prRows().find(x=>x._i===+i);if(!o)return;con
 /* Payout Register entry → Accounts entry (Suraj, 3 Dec): open its accounts entry, or a new one filled from the payout entry */
 const prCase=p=>{const L=prLinks().byRow.get(p._i)||{};return (L.kind==="link"||L.kind==="auto")?L.c:null};
 function prAeFor(p){const c=prCase(p);if(c){const x=aeFor(c);if(x)return x}const n=normName(p.cust);return misSheetRows().find(o=>normName(o.cu)===n)||null}
-function aeFromPr(p){const pd=v=>{const m=String(v||"").trim().match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})/);if(!m)return "";const y=m[3].length===2?2000+ +m[3]:+m[3];return dpFmt(new Date(y,+m[2]-1,+m[1]))};
+function aeFromPr(p){const pd=v=>{const m=String(v||"").trim().match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})/);if(!m){const d=dpParse(String(v||"").trim());return d?dpFmt(d):""}const y=m[3].length===2?2000+ +m[3]:+m[3];return dpFmt(new Date(y,+m[2]-1,+m[1]))};
   const pc=String(p.pct||"").trim(),n=prNum(pc.replace("%","")),pct=n?String(+(/%/.test(pc)||n>=.05?n:n*100).toFixed(4)):"";
   return {_sr:p.sr,cu:String(p.cust||"").trim(),bank:p.bank,dsa:p.dsa,st:"Disbursed",pt:"Net",fn:pct,sanc:p.sancN?p.sancN.toLocaleString("en-IN"):"",d1:p.disbN?p.disbN.toLocaleString("en-IN"):"",d1d:pd(p.dd),
-    gst:prNum(p.gst)>0?"Yes":"",tds:prNum(p.tds)>0?"Yes":"",rcv:p.recN?p.recN.toLocaleString("en-IN"):"",rcvd:pd(p.pd),utr:p.utr,code:(prCase(p)||{}).code||""}}
-function prAcc(i){const p=prRows().find(x=>x._i===+i);if(!p)return;const c=prCase(p),x=prAeFor(p);if(x)return openAcc(x,c);openAcc(null,c,aeFromPr(p))}
+    gst:prNum(p.gst)>0?"Yes":"",tds:prNum(p.tds)>0?"Yes":"",rcv:p.recN?p.recN.toLocaleString("en-IN"):"",rcvd:pd(p.pd),utr:p.utr,code:(prCase(p)||{}).code||"",_rev:p.revN}}
+function prAcc(i,view){const p=prRows().find(x=>x._i===+i);if(!p)return;const c=prCase(p),x=prAeFor(p),vw=view?{pr:p._i,code:c?c.code:""}:null;if(x)return openAcc(x,c,null,vw);openAcc(null,c,aeFromPr(p),vw)}
 const caseSteps=c=>{const iso=t=>t?ymd(t):"",dd=s=>s?new Date(String(s).slice(0,10)+"T12:00").toLocaleDateString("en-IN",{day:"2-digit",month:"short",year:"numeric"}):"";
   const st=[["Lead",iso(c.leadD)],["Login",iso(c.login)],["Sanction",iso(c.sanc),numOf(c["Sanction amount"])],["Disbursal",iso(c.disbD),numOf(c["Disbursed amount"])||(c.disbD?dAmt(c):0)]];
   return `<div class="mbsteps">${st.map(([l,d,a])=>`<div class="mbst${d?" on":""}"><i></i><b>${l}</b><span>${d?dd(d):"—"}</span>${a?`<small>${fmtL(a)}</small>`:""}</div>`).join("")}</div>`};
@@ -3038,7 +3049,7 @@ function bindPayReg(){if(!$("#prMon")&&!document.querySelector("[data-prpay]"))r
   wireSearch("prq",v=>{f.q=v});const m=$("#prMon");if(m)m.onchange=()=>{f.mon=m.value;render()};const d=$("#prDsa");if(d)d.onchange=()=>{f.dsa=d.value;render()};
   document.querySelectorAll("[data-prpay]").forEach(b=>b.onclick=()=>{f.pay=b.dataset.prpay;render()});document.querySelectorAll("[data-prcrm]").forEach(b=>b.onclick=()=>{f.crm=b.dataset.prcrm;render()});
   document.querySelectorAll("[data-propen]").forEach(a=>a.onclick=e=>{e.preventDefault();e.stopPropagation();openCase(a.dataset.propen)});const c=$("#prCols");if(c)c.onclick=()=>{f.cols=!f.cols;render()};
-  document.querySelectorAll("[data-pr]").forEach(r=>r.onclick=e=>{e.stopPropagation();openPayReg(r.dataset.pr)});
+  document.querySelectorAll("[data-pr]").forEach(r=>r.onclick=e=>{e.stopPropagation();prAcc(r.dataset.pr,true)});   /* View = accounts-entry format, filled in (3 Dec) */
   document.querySelectorAll("[data-prae]").forEach(b=>b.onclick=e=>{e.stopPropagation();prAcc(b.dataset.prae)});
   document.querySelectorAll("[data-prnew]").forEach(b=>b.onclick=e=>{e.stopPropagation();prNewLead(b.dataset.prnew)})}
 const misOk=()=>!!ME&&(ME.role==="Admin"||canAcc())&&!!(S.mis||S.srv2);
