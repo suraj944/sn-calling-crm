@@ -35,7 +35,7 @@ const ROLES = ["Admin", "Manager", "Team Lead", "Sales Manager", "SM - Field wor
 // (saved in Employees column K as e.g. "+reports, -doAssign"). Admin always has everything.
 const PERM_KEYS = ["dash", "lead", "cases", "byemp", "assign", "import", "team", "logs", "meet", "conn", "reports", "perf",
   "doAssign", "caseEdit", "caseTL", "caseRemove", "empEdit", "pinReset", "sheet", "viewAs", "caseTransfer", "targetEdit", "scopeTeam", "scopeAll",
-  "today", "eod", "pDay", "pList", "pInt", "pLoan", "pCalls", "pMeet", "pConn", "leadForm"];   // 11.16: leadForm = fill the lead form without the Lead Cases tab   // 11.15: Today, EOD Report and each tab of a person's own page
+  "today", "eod", "pDay", "pList", "pInt", "pLoan", "pCalls", "pMeet", "pConn", "leadForm", "accounts"];   // 11.39: accounts = fill & edit the Business MIS entry (accounts team)   // 11.16: leadForm = fill the lead form without the Lead Cases tab   // 11.15: Today, EOD Report and each tab of a person's own page
 const PAGE_KEYS = ["pDay", "pList", "pInt", "pLoan", "pCalls", "pMeet", "pConn"];  // on for everyone unless Admin switches one off
 const TAB_KEYS = PERM_KEYS.slice(0, 12).concat(["eod"]);
 const ROLE_PERMS = {
@@ -154,6 +154,7 @@ function act_(me, b) {
         case "decideRemove": return decideRemove_(me, b.id, !!b.ok, b.note);
         case "linkPayout": return linkPayout_(me, b.row, b.sr, b.cust, b.code);   // 11.29
         case "savePayout": return savePayout_(me, b.row, b.sr, b.cust, b.ch);      // 11.30
+        case "saveMis":    return saveMis_(me, b);                                // 11.39: accounts entry (Admin / accounts team)
         case "removeLogs": if (me.role !== "Admin") throw new Error("Only Admin can remove call logs"); return removeLogs_(me, b.ids || []);
         case "transferCase": return transferCase_(me, b.code, b.to, b.note);
         case "transferCases": return transferCases_(me, b.codes || [], b.to);   // Admin (caseTransfer) or the SM who filled the case, while it's still with them
@@ -352,7 +353,7 @@ function loadAll_(me) {
     connectors: connectorsFor_(me, emps),
     cpData: true,
     pagePerms: true,
-    leadForm: true, cpLead: true, meetLoc: true, keepLead: true, fwNoShared: true, phoneEdit: true, cpShared: true, pinView: true, sharedLoan: true, stageNew: true, cpFirm: true, cpFirms: cpFirms_(), removeReq: canAskRemove_(me) || me.role === "Admin", removeReqs: removeReqsFor_(me), payReg: payoutReg_(me), payEdit: true, connInt: true, smSee: true, connVisit: true, connRem: true, mis: misData_(me),   // 11.29 · 11.30 payEdit ·   // 11.28: Team Lead asks Admin to remove a case · 11.27: CP firm drop-down from the "CP List" tab · 11.26: CP name (firm) + CP person name · 11.25: new case at its step; field SM leads = Own field work · 11.24: Lead Shared by sees their cases · 11.23: Admin sees PINs · 11.21: CP details when Lead Shared by = CP · 11.20: add a missing customer number in the case window · 11.19: no "Lead Shared by" for SM - Field work · 11.18: whoever fills the lead form can keep it until documents come · 11.17: Location in field work, CP in the lead form · 11.16: "SM - Field work" role and the "Fill the lead form" permission                                  // Admin can switch each tab on / off, incl. a person's own page tabs (11.15+)                                     // this server knows "CP data" contacts (11.13+)
+    leadForm: true, cpLead: true, meetLoc: true, keepLead: true, fwNoShared: true, phoneEdit: true, cpShared: true, pinView: true, sharedLoan: true, stageNew: true, cpFirm: true, cpFirms: cpFirms_(), removeReq: canAskRemove_(me) || me.role === "Admin", removeReqs: removeReqsFor_(me), payReg: payoutReg_(me), payEdit: true, connInt: true, smSee: true, connVisit: true, connRem: true, mis: misData_(me), misEdit: canMis_(me),   // 11.29 · 11.30 payEdit ·   // 11.28: Team Lead asks Admin to remove a case · 11.27: CP firm drop-down from the "CP List" tab · 11.26: CP name (firm) + CP person name · 11.25: new case at its step; field SM leads = Own field work · 11.24: Lead Shared by sees their cases · 11.23: Admin sees PINs · 11.21: CP details when Lead Shared by = CP · 11.20: add a missing customer number in the case window · 11.19: no "Lead Shared by" for SM - Field work · 11.18: whoever fills the lead form can keep it until documents come · 11.17: Location in field work, CP in the lead form · 11.16: "SM - Field work" role and the "Fill the lead form" permission                                  // Admin can switch each tab on / off, incl. a person's own page tabs (11.15+)                                     // this server knows "CP data" contacts (11.13+)
     stages: true,                                     // case window can save login / sanction dates and amounts (11.14+)
     ...perfOut_(me, emps, allLogs),
     serverTime: now_()
@@ -1053,15 +1054,83 @@ function removeCase_(me, code, by) {
    The company's real disbursal + payout sheet (DSA, payout %, revenue, GST, TDS, payment received…) lives in the
    "Payout Register" tab. The CRM only READS it, and only Admin gets it (it has revenue and bank account details). */
 // 11.38: "MIS" tab = the team's master business sheet (lead → disbursal, payout type, fees, tranches) – Admin only, read as raw values (dates → yyyy-mm-dd)
+// 11.39: the accounts team (permission "accounts") also gets it, to fill and edit entries in one format
+const canMis_ = me => !!me && (me.role === "Admin" || perms_(me).has("accounts"));
 function misData_(me) {
-  if (!me || me.role !== "Admin") return null;
+  if (!canMis_(me)) return null;
   try {
     const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName("MIS"); if (!sh) return null;
-    const lr = sh.getLastRow(), lc = sh.getLastColumn(); if (lr < 2 || lc < 1) return null;
+    const lr = sh.getLastRow(), lc = sh.getLastColumn(); if (lr < 1 || lc < 1) return null;
     const v = sh.getRange(1, 1, lr, lc).getValues(), tz = "Asia/Kolkata";
     const cv = x => x instanceof Date ? Utilities.formatDate(x, tz, "yyyy-MM-dd") : x;
-    return { h: v[0].map(x => String(x).replace(/\s+/g, " ").trim()), rows: v.slice(1).filter(r => r.some(x => String(x).trim() !== "")).map(r => r.map(cv)) };
+    const rows = [], rn = [];
+    v.slice(1).forEach((r, i) => { if (r.some(x => String(x).trim() !== "")) { rows.push(r.map(cv)); rn.push(i + 2); } });
+    return { h: v[0].map(x => String(x).replace(/\s+/g, " ").trim()), rows: rows, rn: rn };   // rn = sheet row of each entry (for editing)
   } catch (e) { return null; }
+}
+/* 11.39: one-format accounts entry (Suraj, 3 Dec) – the accounts team fills a whole case (lead, connector, DSA, payout terms,
+   1st–4th disbursal, payout received, connector paid) in one form; it is written to the "MIS" tab, one row per case. */
+const MIS_HDR = ["Sr No", "Lead Date", "Customer Name", "SM Name", "Caller", "Loan Type", "Connector Name", "Firm Name", "Connector Contact",
+  "DSA", "Bank", "Loan Amount Asked", "Status", "Payout Type", "Sanction Amt", "SN Fee Net %", "SN Fee Gross %", "Connector %",
+  "1st Disb Amt", "1st Disb Date", "2nd Disb Amt", "2nd Disb Date", "3rd Disb Amt", "3rd Disb Date", "4th Disb Amt", "4th Disb Date", "Remarks",
+  "Lead Code", "Payout Received Amt", "Payout Received Date", "Payout UTR / Ref", "Connector Paid Amt", "Connector Paid Date", "Entered by", "Last updated"];
+const MIS_NUM = ["Loan Amount Asked", "Sanction Amt", "1st Disb Amt", "2nd Disb Amt", "3rd Disb Amt", "4th Disb Amt", "Payout Received Amt", "Connector Paid Amt"];
+const MIS_PCT = ["SN Fee Net %", "SN Fee Gross %", "Connector %"];
+const misKey_ = h => String(h).toLowerCase().replace(/[^a-z0-9%]/g, "");
+function misSheet_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sh = ss.getSheetByName("MIS");
+  if (!sh) { sh = ss.insertSheet("MIS"); sh.getRange(1, 1, 1, MIS_HDR.length).setValues([MIS_HDR]); sh.setFrozenRows(1); return { sh: sh, hdr: MIS_HDR.slice() }; }
+  const lc = Math.max(1, sh.getLastColumn());
+  const hdr = sh.getRange(1, 1, 1, lc).getValues()[0].map(x => String(x).replace(/\s+/g, " ").trim());
+  while (hdr.length && !hdr[hdr.length - 1]) hdr.pop();
+  const have = new Set(hdr.map(misKey_)), add = MIS_HDR.filter(h => !have.has(misKey_(h)));
+  if (add.length) {                                     // new columns (Lead Code, payout received…) go after the last one
+    if (sh.getMaxColumns() < hdr.length + add.length) sh.insertColumnsAfter(sh.getMaxColumns(), hdr.length + add.length - sh.getMaxColumns());
+    sh.getRange(1, hdr.length + 1, 1, add.length).setValues([add]); add.forEach(h => hdr.push(h));
+  }
+  return { sh: sh, hdr: hdr };
+}
+function saveMis_(me, b) {
+  if (!canMis_(me)) throw new Error("Only Admin or the accounts team can fill the accounts entry – ask Admin");
+  const e = b.e || {}, M = misSheet_(), sh = M.sh, hdr = M.hdr, col = h => hdr.findIndex(x => misKey_(x) === misKey_(h));
+  const lr = sh.getLastRow(), all = lr > 1 ? sh.getRange(2, 1, lr - 1, hdr.length).getValues() : [];
+  const cSr = col("Sr No"), cCode = col("Lead Code"), cCust = col("Customer Name");
+  const cl = v => String(v == null ? "" : v).replace(/[<>]/g, "").replace(/^[=+\-@]/, "'$&").trim().slice(0, 500);
+  const amt_ = (h, v) => { const s = String(v == null ? "" : v).replace(/[,\s₹]/g, ""); if (!s) return ""; const n = Math.round(Number(s)); if (!(n >= 0) || isNaN(n)) throw new Error(h + " should be a number, e.g. 500000"); return n; };
+  const pct_ = (h, v) => { const s = String(v == null ? "" : v).replace(/[%\s]/g, ""); if (!s) return ""; const n = Number(s); if (!(n >= 0 && n <= 100)) throw new Error(h + " should be a percent, e.g. 0.65"); return Math.round(n * 1e6) / 1e8; };   // 0.65 (%) → 0.0065 like the sheet
+  const date_ = (h, v) => { const s = String(v == null ? "" : v).trim(); if (!s) return ""; const m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/); const d = m && new Date(+m[1], +m[2] - 1, +m[3]);
+    if (!d || isNaN(d) || d.getFullYear() < 2015 || d.getFullYear() > 2100) throw new Error(h + " should be a date"); return d; };
+  let r = -1;                                           // row index in "all" (editing), -1 = new entry
+  if (b.row) {
+    r = Number(b.row) - 2;
+    if (!(r >= 0 && r < all.length) || (cSr >= 0 && String(all[r][cSr]).trim() !== String(b.sr == null ? "" : b.sr).trim()))
+      throw new Error("This entry has moved in the sheet – press ⟳ Refresh and open it again");
+  }
+  const row = r >= 0 ? all[r].slice() : hdr.map(() => "");
+  MIS_HDR.forEach(h => {
+    if (e[h] === undefined || h === "Sr No" || h === "Entered by" || h === "Last updated") return;
+    const i = col(h); if (i < 0) return;
+    row[i] = MIS_NUM.indexOf(h) >= 0 ? amt_(h, e[h]) : MIS_PCT.indexOf(h) >= 0 ? pct_(h, e[h]) : /Date$/.test(h) ? date_(h, e[h])
+      : h === "Customer Name" || h === "Connector Name" || h === "SM Name" ? properName_(cl(e[h])) : h === "Connector Contact" ? text_(cl(e[h])) : cl(e[h]);
+  });
+  if (cCust < 0 || !String(row[cCust]).trim()) throw new Error("Customer name is needed");
+  if (cCode >= 0) {
+    const code = String(row[cCode]).trim().toUpperCase(); row[cCode] = code;
+    if (code) {
+      if (!/^SNFS-\d+$/.test(code)) throw new Error("Lead code looks like SNFS-123");
+      if (!caseRows_().some(x => String(x[C_["Unique Lead Code"]]).trim().toUpperCase() === code)) throw new Error(code + " is not in Lead Cases");
+      const dup = all.findIndex((x, j) => j !== r && String(x[cCode]).trim().toUpperCase() === code);
+      if (dup >= 0) throw new Error(code + " already has an accounts entry (Sr " + (cSr >= 0 ? all[dup][cSr] : dup + 2) + ") – open that one");
+    }
+  }
+  if (r < 0 && cSr >= 0) row[cSr] = all.reduce((m, x) => Math.max(m, Number(x[cSr]) || 0), 0) + 1;
+  const ci = col("Entered by"), cu = col("Last updated");
+  if (ci >= 0 && (r < 0 || !String(row[ci]).trim())) row[ci] = me.name;
+  if (cu >= 0) row[cu] = now_() + " · " + me.name;
+  const at = r >= 0 ? r + 2 : lr + 1;
+  sh.getRange(at, 1, 1, hdr.length).setValues([row]);
+  return { saved: true, sr: cSr >= 0 ? row[cSr] : "", row: at };
 }
 function payoutReg_(me) {
   if (!me || me.role !== "Admin") return null;
