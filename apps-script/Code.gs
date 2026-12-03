@@ -1073,9 +1073,9 @@ function misData_(me) {
 const MIS_HDR = ["Sr No", "Lead Date", "Customer Name", "SM Name", "Caller", "Loan Type", "Connector Name", "Firm Name", "Connector Contact",
   "DSA", "Bank", "Loan Amount Asked", "Status", "Payout Type", "Sanction Amt", "SN Fee Net %", "SN Fee Gross %", "Connector %",
   "1st Disb Amt", "1st Disb Date", "2nd Disb Amt", "2nd Disb Date", "3rd Disb Amt", "3rd Disb Date", "4th Disb Amt", "4th Disb Date", "Remarks",
-  "Lead Code", "Payout Received Amt", "Payout Received Date", "Payout UTR / Ref", "Connector Paid Amt", "Connector Paid Date", "Entered by", "Last updated"];
+  "Lead Code", "Payout Received Amt", "Payout Received Date", "Payout UTR / Ref", "Connector Paid Amt", "Connector Paid Date", "Entered by", "Last updated", "GST 18%", "TDS 2%"];   // 11.40: GST / TDS ticks (optional)
 const MIS_NUM = ["Loan Amount Asked", "Sanction Amt", "1st Disb Amt", "2nd Disb Amt", "3rd Disb Amt", "4th Disb Amt", "Payout Received Amt", "Connector Paid Amt"];
-const MIS_PCT = ["SN Fee Net %", "SN Fee Gross %", "Connector %"];
+const MIS_PCT = ["SN Fee Net %", "SN Fee Gross %", "Connector %"], MIS_YES = ["GST 18%", "TDS 2%"];
 const misKey_ = h => String(h).toLowerCase().replace(/[^a-z0-9%]/g, "");
 function misSheet_() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -1100,7 +1100,9 @@ function saveMis_(me, b) {
   const amt_ = (h, v) => { const s = String(v == null ? "" : v).replace(/[,\s₹]/g, ""); if (!s) return ""; const n = Math.round(Number(s)); if (!(n >= 0) || isNaN(n)) throw new Error(h + " should be a number, e.g. 500000"); return n; };
   const pct_ = (h, v) => { const s = String(v == null ? "" : v).replace(/[%\s]/g, ""); if (!s) return ""; const n = Number(s); if (!(n >= 0 && n <= 100)) throw new Error(h + " should be a percent, e.g. 0.65"); return Math.round(n * 1e6) / 1e8; };   // 0.65 (%) → 0.0065 like the sheet
   const date_ = (h, v) => { const s = String(v == null ? "" : v).trim(); if (!s) return ""; const m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/); const d = m && new Date(+m[1], +m[2] - 1, +m[3]);
-    if (!d || isNaN(d) || d.getFullYear() < 2015 || d.getFullYear() > 2100) throw new Error(h + " should be a date"); return d; };
+    if (!d || isNaN(d) || d.getFullYear() < 2015) throw new Error(h + " should be a date");
+    if (Utilities.formatDate(d, "Asia/Kolkata", "yyyy-MM-dd") > Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd")) throw new Error(h + " can't be a future date");   // 11.40
+    return d; };
   let r = -1;                                           // row index in "all" (editing), -1 = new entry
   if (b.row) {
     r = Number(b.row) - 2;
@@ -1111,7 +1113,7 @@ function saveMis_(me, b) {
   MIS_HDR.forEach(h => {
     if (e[h] === undefined || h === "Sr No" || h === "Entered by" || h === "Last updated") return;
     const i = col(h); if (i < 0) return;
-    row[i] = MIS_NUM.indexOf(h) >= 0 ? amt_(h, e[h]) : MIS_PCT.indexOf(h) >= 0 ? pct_(h, e[h]) : /Date$/.test(h) ? date_(h, e[h])
+    row[i] = MIS_YES.indexOf(h) >= 0 ? (/^(y|yes|true|1)$/i.test(String(e[h]).trim()) ? "Yes" : "") : MIS_NUM.indexOf(h) >= 0 ? amt_(h, e[h]) : MIS_PCT.indexOf(h) >= 0 ? pct_(h, e[h]) : /Date$/.test(h) ? date_(h, e[h])
       : h === "Customer Name" || h === "Connector Name" || h === "SM Name" ? properName_(cl(e[h])) : h === "Connector Contact" ? text_(cl(e[h])) : cl(e[h]);
   });
   if (cCust < 0 || !String(row[cCust]).trim()) throw new Error("Customer name is needed");
