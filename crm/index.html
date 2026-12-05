@@ -1776,6 +1776,8 @@ function aMeetings(){
     <select id="mType"><option value="all">Physical & call</option>${M_TYPES.map(s=>`<option ${view.mType===s?"selected":""}>${esc(s)}</option>`).join("")}</select>
     <button class="btn pri" id="mAdd">＋ Add meeting</button></div></div>`;   /* 5 Dec: meetings page only for meetings – leads are filled from Lead Cases */
   const mStars=n=>n?`<span class="mstars" title="${n} of 5">${"★".repeat(n)}<span class="off">${"★".repeat(5-n)}</span></span>`:'<span class="mute">—</span>';
+  // old Google-Form answers get their label, so a bare "1" reads "Meeting outcome: 1"
+  const mRemTxt=m=>[m.remarks?esc(m.remarks):"",m.purpose?`<span class="mute">Purpose:</span> ${esc(m.purpose)}`:"",m.outcome?`<span class="mute">Meeting outcome:</span> ${esc(m.outcome)}`:"",m.feedback&&m.feedback!==m.remarks?`<span class="mute">Feedback:</span> ${esc(m.feedback)}`:""].filter(Boolean).join("<br>");
   const mMonth=t=>t?new Date(t).toLocaleDateString("en-IN",{month:"short",year:"numeric"}):"";
   h+=`<div class="card tw"><table class="mtable"><tr><th>Meeting date</th>${isLead()?"<th>SM Name</th>":""}<th>Meeting entity</th><th>Name of the entity</th><th>Contact no</th><th>Location</th><th>Interested?</th><th>Rating</th><th>Detailed remarks</th><th></th></tr>`;
   h+=list.map(m=>`<tr class="mrow"><td class="num small" style="white-space:nowrap">${m.at?fmt(m.at):"—"}<div class="mute">${[esc(m.type),m.at?mMonth(m.at):""].filter(Boolean).join(" · ")}</div></td>
@@ -1783,7 +1785,7 @@ function aMeetings(){
     <td><b>${esc(m.person)||esc(m.entity)||"—"}</b>${m.person&&m.entity?`<div class="small mute">${esc(m.entity)}</div>`:""}</td>
     <td class="num" style="white-space:nowrap">${m.phone?`<a href="${telHref(m.phone.split("/")[0])}" class="lnk">${esc(m.phone)}</a>`:"—"}</td><td>${esc(m.location)||"—"}</td>
     <td>${intPill(m.interest)||"—"}</td><td style="white-space:nowrap">${mStars(m.rating)}</td>
-    <td class="small" style="max-width:340px">${[m.remarks,m.feedback,m.outcome].filter(Boolean).map(esc).join("<br>")||'<span class="mute">—</span>'}</td>
+    <td class="small" style="max-width:340px">${mRemTxt(m)||'<span class="mute">—</span>'}</td>
     <td style="white-space:nowrap">${canEditMeeting(m)?`<button class="btn sm" data-medit="${esc(m.id)}">✎ Edit</button>`:""}</td></tr>`).join("")||`<tr><td colspan="10"><div class="empty">No meetings in this period${all.length?" – try All time or clear the filters":" yet – add your first meeting"}.</div></td></tr>`;
   h+=`</table></div>`;
   h+=`<div class="mcards">${list.map(m=>`<div class="card mcard"><div class="mc-top"><div><b>${esc(m.person)||esc(m.entity)||"—"}</b>${m.person&&m.entity?`<div class="small mute">${esc(m.entity)}</div>`:""}</div>
@@ -1791,7 +1793,7 @@ function aMeetings(){
     <div class="mc-tags">${m.ent?`<span class="pill ${entCls(m.ent)}">${esc(m.ent)}</span>`:""}${m.type?`<span class="pill s-new">${esc(m.type)}</span>`:""}${intPill(m.interest)}${m.rating?mStars(m.rating):""}</div>
     <div class="small mute">${m.at?fmt(m.at):""}${isLead()&&m.sm?" · "+esc(m.sm):""}${m.location?" · 📍 "+esc(m.location):""}</div>
     ${m.phone?`<a class="btn call sm" style="margin-top:8px" href="${telHref(m.phone.split("/")[0])}">📞 ${esc(m.phone)}</a>`:""}
-    ${m.remarks||m.feedback||m.outcome?`<div class="small" style="margin-top:6px">${[m.remarks,m.feedback,m.outcome].filter(Boolean).map(esc).join("<br>")}</div>`:""}</div>`).join("")||`<div class="card empty">No meetings in this period${all.length?" – try All time or clear the filters":" yet – add your first meeting"}.</div>`}</div>`;
+    ${mRemTxt(m)?`<div class="small" style="margin-top:6px">${mRemTxt(m)}</div>`:""}</div>`).join("")||`<div class="card empty">No meetings in this period${all.length?" – try All time or clear the filters":" yet – add your first meeting"}.</div>`}</div>`;
   return h;
 }
 function bindMeetings(){
