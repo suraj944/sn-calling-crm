@@ -174,7 +174,8 @@ function act_(me, b) {
    Files per month and the payout the CP asks for are filled by the SM; the payout SN agrees to and the
    approval itself are done only by Admin or the CEO. One row per CP in the "CP Calling" tab. */
 const CP_HDR = ["CP ID", "Created", "SM ID", "SM Name", "CP Name", "Firm", "Phone", "Area", "CP Type", "Stage", "Next follow-up", "Last remark", "Last called", "Calls",
-  "Files per month", "Payout asked %", "Payout approved %", "Approval", "Approved by", "Approved at", "Approval note", "History", "Last updated", "Updated by", "Contract signed", "Contract date"];
+  "Files per month", "Payout asked %", "Payout approved %", "Approval", "Approved by", "Approved at", "Approval note", "History", "Last updated", "Updated by", "Contract signed", "Contract date",
+  "Meeting Type", "Current Payout", "Payout from"];   // 11.43: AA–AC (Suraj, 5 Dec) – "Payout asked %" is the expected payout
 const CPX_ = Object.fromEntries(CP_HDR.map((h, i) => [h, i]));
 const CP_STAGES = ["To call", "Follow-up", "Interested", "Approval pending", "Approved", "Rejected", "Not interested"];
 // mobile numbers of CPs that Admin / CEO approved – a contract can be signed only with these
@@ -183,12 +184,15 @@ const cpApprover_ = me => !!me && (me.role === "Admin" || /^ceo$/i.test(String(m
 function cpSheet_() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   let sh = ss.getSheetByName("CP Calling");
-  if (!sh) { sh = ss.insertSheet("CP Calling"); sh.getRange(1, 1, 1, CP_HDR.length).setValues([CP_HDR]); sh.setFrozenRows(1); }
-  else if (sh.getMaxColumns() < CP_HDR.length) sh.insertColumnsAfter(sh.getMaxColumns(), CP_HDR.length - sh.getMaxColumns());
+  if (!sh) { sh = ss.insertSheet("CP Calling"); sh.getRange(1, 1, 1, CP_HDR.length).setValues([CP_HDR]); sh.setFrozenRows(1); return sh; }
+  if (sh.getMaxColumns() < CP_HDR.length) sh.insertColumnsAfter(sh.getMaxColumns(), CP_HDR.length - sh.getMaxColumns());
+  const h = sh.getRange(1, 1, 1, CP_HDR.length).getDisplayValues()[0];   // new columns get their header
+  if (h.some((v, i) => !String(v).trim())) sh.getRange(1, 1, 1, CP_HDR.length).setValues([CP_HDR.map((x, i) => String(h[i]).trim() || x)]);
   return sh;
 }
 function cpAll_() {
-  const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName("CP Calling"); if (!sh) return [];
+  if (!SpreadsheetApp.getActiveSpreadsheet().getSheetByName("CP Calling")) return [];
+  const sh = memo_("cpSh", cpSheet_);
   const n = sh.getLastRow() - 1; if (n < 1) return [];
   return sh.getRange(2, 1, n, CP_HDR.length).getDisplayValues().map((r, i) => ({ r: r, row: i + 2 })).filter(x => String(x.r[CPX_["CP ID"]]).trim());
 }
@@ -224,7 +228,8 @@ function saveCp_(me, op, k, force) {
     const id = "CP-" + (max + 1), o = {};
     CP_HDR.forEach(h => o[h] = "");
     Object.assign(o, { "CP ID": id, "Created": "'" + at, "SM ID": smId, "SM Name": smName, "CP Name": name, "Firm": properName_(c(k.firm)).slice(0, 100), "Phone": text_(c(k.phone).slice(0, 20)),
-      "Area": properName_(c(k.area)).slice(0, 80), "CP Type": c(k.type).slice(0, 40), "Stage": "To call", "Calls": 0, "History": hist(null, "Added"), "Last updated": "'" + at, "Updated by": me.name });
+      "Area": properName_(c(k.area)).slice(0, 80), "CP Type": c(k.type).slice(0, 40), "Stage": "To call", "Calls": 0, "History": hist(null, "Added"), "Last updated": "'" + at, "Updated by": me.name,
+      "Meeting Type": /^(Call|Physical)$/.test(k.meetType) ? k.meetType : "", "Current Payout": pct(k.curPay, "Current payout"), "Payout from": c(k.payFrom).slice(0, 80), "Payout asked %": pct(k.payoutAsk, "Expected payout") });
     sh.getRange(sh.getLastRow() + 1, 1, 1, CP_HDR.length).setValues([CP_HDR.map(h => o[h])]);
     return { saved: true, id: id };
   }
@@ -245,7 +250,8 @@ function saveCp_(me, op, k, force) {
     const id = "CP-" + (max + 1), o = {}; CP_HDR.forEach(h => o[h] = "");
     Object.assign(o, { "CP ID": id, "Created": "'" + at, "SM ID": smE ? smE.id : String(cr[K_["SM ID"]] || ""), "SM Name": smE ? smE.name : smName, "CP Name": properName_(c(cr[K_["Name of The Connector"]])),
       "Phone": text_(c(cr[K_["Contact no of the Connector"]])), "Area": c(cr[K_["Area of Operation"]]), "CP Type": c(cr[K_["Connector Type"]]), "Stage": "Approval pending", "Approval": "Pending",
-      "Last remark": c(cr[K_["Remarks"]]).slice(0, 300), "Calls": 0, "Files per month": files ? "'" + files : "", "Payout asked %": ask && +ask >= 0 && +ask <= 10 ? "'" + (+ask) + "%" : "",
+      "Last remark": c(cr[K_["Remarks"]]).slice(0, 300), "Calls": 0, "Meeting Type": /^(Call|Physical)$/i.test(c(cr[K_["Meeting Type"]])) ? properName_(c(cr[K_["Meeting Type"]])) : c(cr[K_["Meeting Type"]]).slice(0, 30),
+      "Current Payout": (v => v && +v >= 0 && +v <= 10 ? "'" + (+v) + "%" : "")(c(cr[K_["Current Payout"]]).replace(/%/g, "")), "Payout from": c(cr[K_["Payout from?"]]).slice(0, 80), "Files per month": files ? "'" + files : "", "Payout asked %": ask && +ask >= 0 && +ask <= 10 ? "'" + (+ask) + "%" : "",
       "History": hist(null, line), "Last updated": "'" + at, "Updated by": me.name });
     sh.getRange(sh.getLastRow() + 1, 1, 1, CP_HDR.length).setValues([CP_HDR.map(h => o[h])]);
     return { saved: true, id: id };
@@ -268,15 +274,17 @@ function saveCp_(me, op, k, force) {
       if (!/^(Interested|Call back|No answer|Not interested)$/.test(out)) throw new Error("Choose what happened on the call");
       if (out !== "Not interested" && !fu) throw new Error("Set the next follow-up date");
       const st = String(r[CPX_["Stage"]]);
+      const how = k.meetType === "Physical" ? "Physical" : "Call"; set("Meeting Type", how);
       set("Stage", out === "Not interested" ? "Not interested" : /^(Approval pending|Approved)$/.test(st) ? st : out === "Interested" || st === "Interested" ? "Interested" : "Follow-up");   // once a CP says yes they stay in Interested until terms go for approval
       set("Next follow-up", fu ? "'" + fu : ""); set("Last remark", rem); set("Last called", "'" + at); set("Calls", (Number(r[CPX_["Calls"]]) || 0) + 1);
-      set("History", hist(r, "Call – " + out + (rem ? ": " + rem : "") + (fu ? " · next " + fu : "")));
+      set("History", hist(r, (how === "Physical" ? "Meeting – " : "Call – ") + out + (rem ? ": " + rem : "") + (fu ? " · next " + fu : "")));
     } else if (op === "propose") {
       const files = c(k.files).slice(0, 20), ask = pct(k.payoutAsk, "Payout asked");
       if (!files) throw new Error("Enter how many files per month the CP can give");
       if (/^(Approved|Rejected)$/.test(String(r[CPX_["Stage"]])) && !ap) throw new Error("This CP is already " + r[CPX_["Stage"]]);
-      set("Files per month", "'" + files); set("Payout asked %", ask); set("Stage", "Approval pending"); set("Approval", "Pending");
-      set("History", hist(r, "Sent for approval – " + files + " files / month" + (ask ? ", asks " + String(ask).replace("'", "") : "") + (k.remark ? " – " + c(k.remark).slice(0, 120) : "")));
+      const cur = pct(k.curPay, "Current payout"), from = c(k.payFrom).slice(0, 80);
+      set("Files per month", "'" + files); set("Payout asked %", ask); set("Current Payout", cur); set("Payout from", from); set("Stage", "Approval pending"); set("Approval", "Pending");
+      set("History", hist(r, "Sent for approval – " + files + " files / month" + (cur ? ", gets " + String(cur).replace("'", "") + (from ? " from " + from : "") : "") + (ask ? ", expects " + String(ask).replace("'", "") : "") + (k.remark ? " – " + c(k.remark).slice(0, 120) : "")));
     } else if (op === "contract") {   // only after Admin / CEO approved
       if (String(r[CPX_["Stage"]]) !== "Approved") throw new Error("Contract can be signed only after Admin / CEO (Deepak sir) approve this CP");
       const yes = !!k.yes; if (!yes && !ap) throw new Error("Only Admin or the CEO can undo a signed contract");
@@ -287,11 +295,14 @@ function saveCp_(me, op, k, force) {
       const name = properName_(c(k.name)).slice(0, 100); if (name.length < 2) throw new Error("Enter the CP's name");
       const ph = phoneKey_(k.phone); if (ph.length < 10) throw new Error("Enter the CP's 10-digit mobile number");
       set("CP Name", name); set("Firm", properName_(c(k.firm)).slice(0, 100)); set("Phone", text_(c(k.phone).slice(0, 20))); set("Area", properName_(c(k.area)).slice(0, 80)); set("CP Type", c(k.type).slice(0, 40));
+      if ("meetType" in k) set("Meeting Type", /^(Call|Physical)$/.test(k.meetType) ? k.meetType : "");
+      if ("curPay" in k) set("Current Payout", pct(k.curPay, "Current payout")); if ("payFrom" in k) set("Payout from", c(k.payFrom).slice(0, 80));
+      if ("payoutAsk" in k && !/^(Approved|Rejected)$/.test(String(r[CPX_["Stage"]]))) set("Payout asked %", pct(k.payoutAsk, "Expected payout"));
       if (k.sm && (ap || me.role === "Team Lead")) { const e = emps.find(y => y.id === k.sm); if (e) { set("SM ID", e.id); set("SM Name", e.name); } }
     } else throw new Error("Unknown CP action");
   }
   set("Last updated", "'" + at); set("Updated by", me.name);
-  ["Created", "Phone", "Next follow-up", "Last called", "Approved at", "Contract date", "Files per month", "Payout asked %", "Payout approved %"].forEach(h => { const v = String(r[CPX_[h]] || ""); if (v && !v.startsWith("'") && (/^\d/.test(v))) r[CPX_[h]] = "'" + v; });
+  ["Created", "Phone", "Next follow-up", "Last called", "Approved at", "Contract date", "Files per month", "Payout asked %", "Payout approved %", "Current Payout"].forEach(h => { const v = String(r[CPX_[h]] || ""); if (v && !v.startsWith("'") && (/^\d/.test(v))) r[CPX_[h]] = "'" + v; });
   if (!ap) { const cur = x.r; r[CPX_["Payout approved %"]] = cur[CPX_["Payout approved %"]] ? "'" + cur[CPX_["Payout approved %"]] : ""; r[CPX_["Approval note"]] = cur[CPX_["Approval note"]]; }
   sh.getRange(x.row, 1, 1, CP_HDR.length).setValues([r]);
   return { saved: true, id: r[CPX_["CP ID"]] };
