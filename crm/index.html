@@ -2361,12 +2361,19 @@ function openCpAdd(){const ap=!!S.cpAp,E=(S.allEmps||[]).filter(e=>e.active!==fa
       ${ap||(ME&&ME.role==="Team Lead")?`<div class="fld"><label>Give to SM</label><select id="cpS">${E.map(e=>`<option value="${esc(e.id)}" ${ME&&e.id===ME.id?"selected":""}>${esc(e.name)} · ${esc(e.role)}</option>`).join("")}</select></div>`:""}</div></div>
     <div class="mf"><button class="btn" id="mc">Cancel</button><button class="btn pri" id="cpSave">Add CP</button></div>`;
   $("#modal").style.maxWidth="640px";$("#mbg").classList.add("show");const close=()=>$("#mbg").classList.remove("show");$("#mx").onclick=close;$("#mc").onclick=close;
-  const go=async force=>{const c={name:$("#cpN").value,firm:$("#cpF").value,phone:$("#cpP").value,area:$("#cpA").value,type:$("#cpT").value,sm:$("#cpS")?$("#cpS").value:""};
-    if(c.name.trim().length<2)return toast("Enter the CP's name");if(c.phone.replace(/\D/g,"").length<10)return toast("Enter the 10-digit mobile");
-    let dup=null;const ok=await write(async api=>{const r=await api.saveCp("add",c,force);if(r&&r.dup){dup=r.dup;throw new Error("__dup")}},"CP added – "+c.name,"Adding…").catch(()=>false);
-    if(dup){if(await askOk({title:"This number is already a CP",body:`<b>${esc(dup.name)}</b> (${esc(dup.id)}) is with <b>${esc(dup.sm)}</b> – stage ${esc(dup.stage)}. Add again anyway?`,ok:"Add anyway"}))return go(true);return}
-    if(ok){close();view.cpF&&(view.cpF.b="call")}};
-  $("#cpSave").onclick=()=>go(false)}
+  // check first, then add (Suraj, 5 Dec): a number already in CP calling is never added again
+  const go=async()=>{const c={name:$("#cpN").value,firm:$("#cpF").value,phone:$("#cpP").value,area:$("#cpA").value,type:$("#cpT").value,sm:$("#cpS")?$("#cpS").value:""},k=phoneKey(c.phone);
+    if(c.name.trim().length<2)return toast("Enter the CP's name");if(k.length!==10)return toast("Enter the 10-digit mobile");
+    const have=(S.cps||[]).find(o=>phoneKey(o.phone)===k);if(have)return cpDupMsg(have,true);
+    const m=(S.cpMaster||[]).find(x=>phoneKey(x[2])===k&&!/CP calling/.test(x[4]||""));
+    if(m&&!await askOk({title:"Already met as a connector",body:`<b>${esc(m[0])}</b>${m[1]?" ("+esc(m[1])+")":""} – ${esc(m[4]||"")}. Add to CP calling too?`,ok:"Yes, add"}))return;
+    const btn=$("#cpSave");btn.disabled=true;btn.textContent="Checking…";let dup=null;
+    const ok=await write(async api=>{const r=await api.saveCp("add",c,false);if(r&&r.dup){dup=r.dup;throw new Error("this number is already a CP ("+r.dup.id+")")}},"CP added – "+c.name,"Checking & adding…");
+    if(dup){btn.disabled=false;btn.textContent="Add CP";return cpDupMsg(dup,(S.cps||[]).some(o=>o.id===dup.id))}
+    if(ok){close();view.cpF&&(view.cpF.b="call")}else{btn.disabled=false;btn.textContent="Add CP"}};
+  $("#cpSave").onclick=()=>go()}
+async function cpDupMsg(d,canOpen){
+  if(await askOk({title:"This number is already a CP",body:`<b>${esc(d.name)}</b> (${esc(d.id)}) is with <b>${esc(d.sm)}</b> – stage <b>${esc(d.stage)}</b>. It was not added again.${canOpen?"":" Ask Admin if it should move to you."}`,ok:canOpen?"Open "+d.id:"OK"})&&canOpen){$("#mbg").classList.remove("show");setTimeout(()=>openCp(d.id),50)}}
 function openCp(id){const o=(S.cps||[]).find(x=>x.id===id);if(!o)return toast("CP not found – press ⟳ Refresh");const ap=!!S.cpAp,mine=!!ME&&(o.smId===ME.id||ap||ME.role==="Team Lead");
   const fu=d=>dpFmt(new Date(Date.now()+d*DAY)),hist=String(o.hist||"").split("\n").filter(Boolean);
   // the last call result stays marked (Suraj, 5 Dec) – from history, or the stage for an Interested CP

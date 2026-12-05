@@ -210,7 +210,14 @@ function saveCp_(me, op, k, force) {
   if (op === "add") {
     const name = properName_(c(k.name)).slice(0, 100); if (name.length < 2) throw new Error("Enter the CP's name");
     const ph = phoneKey_(k.phone); if (ph.length < 10) throw new Error("Enter the CP's 10-digit mobile number");
-    if (!force) { const d = all.find(x => phoneKey_(x.r[CPX_["Phone"]]) === ph); if (d) return { saved: false, dup: { id: d.r[CPX_["CP ID"]], name: d.r[CPX_["CP Name"]], sm: d.r[CPX_["SM Name"]], stage: d.r[CPX_["Stage"]] } }; }
+    // 11.42: check first, then add – a number already in CP calling is never added again (only Admin / CEO may force it).
+    // If the same person sent the same CP a moment ago (a slow or repeated request), answer with that row instead of a duplicate.
+    const d = all.find(x => phoneKey_(x.r[CPX_["Phone"]]) === ph);
+    if (d && !(force && ap)) {
+      const mins = (new Date(now_().replace(" ", "T")) - new Date(String(d.r[CPX_["Created"]]).replace(/^'/, "").replace(" ", "T"))) / 60000;
+      if (String(d.r[CPX_["SM ID"]]).trim() === me.id && norm_(d.r[CPX_["CP Name"]]) === norm_(name) && mins >= 0 && mins <= 3) return { saved: true, id: d.r[CPX_["CP ID"]], again: true };
+      return { saved: false, dup: { id: d.r[CPX_["CP ID"]], name: d.r[CPX_["CP Name"]], sm: d.r[CPX_["SM Name"]], stage: d.r[CPX_["Stage"]] } };
+    }
     let smId = me.id, smName = me.name;
     if (k.sm && (ap || me.role === "Team Lead")) { const e = emps.find(x => x.id === k.sm || norm_(x.name) === norm_(k.sm)); if (e) { smId = e.id; smName = e.name; } }
     let max = 0; all.forEach(x => { const m = String(x.r[CPX_["CP ID"]]).match(/^CP-(\d+)$/); if (m && +m[1] > max) max = +m[1]; });
