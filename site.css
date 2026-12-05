@@ -269,3 +269,41 @@ footer .cp{margin-left:auto}
 .cvacts{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0 4px}
 .cvbox .small{font-size:14px;margin-top:6px;color:var(--ink)}
 .form .chk span{display:block}
+
+/* ===== Hero animation (6 Dec): a loan reaching the customer – file goes You → SN → Bank, bank sanctions, money comes back, home is built.
+   10-second loop; "reduce motion" shows the finished picture. ===== */
+.loanScene{width:100%;max-width:480px;height:auto;display:block;filter:drop-shadow(0 24px 50px rgba(23,24,26,.10))}
+.loanScene .ls-lbl{font:600 13px Inter,sans-serif;fill:#3d4148}
+.loanScene .ls-rs{font:700 14px Inter,sans-serif;fill:#17181a}
+.loanScene .ls-b1{font:600 14px Poppins,sans-serif;fill:#FFD43B}.loanScene .ls-b2{font:500 12px Inter,sans-serif;fill:#fff}
+.loanScene .cap{font:600 15px Inter,sans-serif;fill:#17181a;opacity:0}
+.loanScene .d{fill:#d9dbd5}
+.loanScene g,.loanScene path,.loanScene text,.loanScene circle{transform-box:fill-box}
+.ls-doc{animation:lsDoc 12s cubic-bezier(.45,.05,.35,1) infinite}
+.ls-stamp{transform-origin:center;animation:lsStamp 12s ease infinite}
+.ls-coin{opacity:0}.ls-coin.c1{animation:lsCoin 12s ease-in-out infinite}.ls-coin.c2{animation:lsCoin 12s ease-in-out .3s infinite}.ls-coin.c3{animation:lsCoin 12s ease-in-out .6s infinite}
+.ls-house{transform-origin:center bottom;animation:lsHouse 12s ease infinite}
+.ls-house-ol{animation:lsHouseOl 12s ease infinite}
+.ls-badge{transform-origin:center;animation:lsBadge 12s cubic-bezier(.3,1.5,.5,1) infinite}
+.ls-arm-l,.ls-arm-r{animation:lsArmL 12s ease infinite}.ls-arm-l{transform-origin:right top}.ls-arm-r{transform-origin:left top;animation-name:lsArmR}
+.cap.k1{animation:lsC1 12s infinite}.cap.k2{animation:lsC2 12s infinite}.cap.k3{animation:lsC3 12s infinite}.cap.k4{animation:lsC4 12s infinite}.cap.k5{animation:lsC5 12s infinite}
+.d1{animation:lsD1 12s infinite}.d2{animation:lsD2 12s infinite}.d3{animation:lsD3 12s infinite}.d4{animation:lsD4 12s infinite}.d5{animation:lsD5 12s infinite}
+@keyframes lsDoc{0%,3%{transform:translate(164px,262px);opacity:0}6%{opacity:1;transform:translate(164px,262px)}17%,24%{transform:translate(240px,262px) scale(1.12)}36%{transform:translate(392px,262px)}39%,100%{transform:translate(392px,262px);opacity:0}}
+@keyframes lsStamp{0%,39%{transform:scale(0);opacity:0}44%{transform:scale(1.25);opacity:1}47%,96%{transform:scale(1);opacity:1}100%{transform:scale(1);opacity:0}}
+@keyframes lsCoin{0%,50%{transform:translate(392px,250px);opacity:0}53%{opacity:1}62%{transform:translate(240px,212px)}71%{transform:translate(130px,248px);opacity:1}74%,100%{transform:translate(120px,262px);opacity:0}}
+@keyframes lsHouse{0%,72%{transform:scaleY(0);opacity:0}78%,96%{transform:scaleY(1);opacity:1}100%{transform:scaleY(1);opacity:0}}
+@keyframes lsHouseOl{0%,73%{opacity:1}78%,96%{opacity:0}100%{opacity:1}}
+@keyframes lsBadge{0%,77%{transform:scale(0);opacity:0}81%,96%{transform:scale(1);opacity:1}100%{transform:scale(.9);opacity:0}}
+@keyframes lsArmL{0%,76%{transform:rotate(0)}79%,95%{transform:rotate(140deg)}100%{transform:rotate(0)}}
+@keyframes lsArmR{0%,76%{transform:rotate(0)}79%,95%{transform:rotate(-140deg)}100%{transform:rotate(0)}}
+@keyframes lsC1{0%,1%{opacity:0}3%,14%{opacity:1}16%,100%{opacity:0}}
+@keyframes lsC2{0%,16%{opacity:0}18%,28%{opacity:1}30%,100%{opacity:0}}
+@keyframes lsC3{0%,30%{opacity:0}32%,40%{opacity:1}42%,100%{opacity:0}}
+@keyframes lsC4{0%,42%{opacity:0}44%,51%{opacity:1}53%,100%{opacity:0}}
+@keyframes lsC5{0%,53%{opacity:0}55%,96%{opacity:1}100%{opacity:0}}
+@keyframes lsD1{0%,15%{fill:#17181a}16%,100%{fill:#d9dbd5}}
+@keyframes lsD2{0%,15%{fill:#d9dbd5}16%,29%{fill:#17181a}30%,100%{fill:#d9dbd5}}
+@keyframes lsD3{0%,29%{fill:#d9dbd5}30%,41%{fill:#17181a}42%,100%{fill:#d9dbd5}}
+@keyframes lsD4{0%,41%{fill:#d9dbd5}42%,52%{fill:#17181a}53%,100%{fill:#d9dbd5}}
+@keyframes lsD5{0%,52%{fill:#d9dbd5}53%,100%{fill:#FFD43B}}
+@media (prefers-reduced-motion:reduce){.loanScene *{animation:none!important}.ls-house,.ls-badge,.ls-stamp,.cap.k5{opacity:1!important;transform:none!important}.ls-house-ol,.ls-doc,.ls-coin,.cap:not(.k5){opacity:0!important}.d5{fill:#FFD43B}}
