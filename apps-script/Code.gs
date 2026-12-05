@@ -85,6 +85,7 @@ function perms_(e) {
 }
 function can_(me, key) { if (!perms_(me).has(key)) throw new Error("You don't have permission to do that – ask Admin"); }
 const MEET_COLS = 22;   // 11.17: column V = Location (area of the CP / connector / developer)
+const MEET_RATING_COL = 25;   // 11.45: column Y = Rating 1–5 (W / X = CP ID / CP Firm are typed by Admin, the CRM never writes them)
 function meetCols_(sh) {                 // add the Location column to an older sheet the first time it is needed
   if (sh.getMaxColumns() < MEET_COLS) { sh.insertColumnsAfter(sh.getMaxColumns(), MEET_COLS - sh.getMaxColumns()); }
   if (String(sh.getRange(1, MEET_COLS, 1, 1).getDisplayValues()[0][0] || "").trim() === "") sh.getRange(1, MEET_COLS).setValue("Location");
@@ -140,6 +141,7 @@ function act_(me, b) {
         case "checkPhones": can_(me, "import"); return checkPhones_(b.phones || []);
         case "addEmp":    need_(me, "Manager"); can_(me, "empEdit"); return addEmp_(me, b);
         case "updateEmp": need_(me, "Manager"); can_(me, "empEdit"); return updateEmp_(me, b);
+        case "setRoleHidden": return setRoleHidden_(me, String(b.role || ""), !!b.hidden);   // 11.45: Admin removes / brings back a designation
         case "resetPin":  can_(me, "pinReset"); return resetPin_(me, b.id, b.pin);
         case "removeEmp": need_(me, "Manager"); can_(me, "empEdit"); return removeEmp_(me, b.id);
         case "changePin": return changePin_(me, b.oldPin, b.newPin);
@@ -523,7 +525,7 @@ function loadAll_(me) {
     transferTo: transferTargets_(me, emps).map(x => [x.id, x.name, x.role]), xferAll: true,   // 11.32: everyone can transfer the cases they handle · 11.31: Team Lead any case
     handTo: handTargets_(me, emps).map(x => [x.id, x.name, x.role]),
     connectors: connectorsFor_(me, emps),
-    cpCalls: cpFor_(me, emps), cpOn: true, cpOkPhones: [...cpApprovedPhones_()], cpMaster: perms_(me).has("import") || hasDesk_(me) ? cpMaster_() : [], dataCp: true, cpApprover: cpApprover_(me),   // 11.41: CP calling + approval (Admin / CEO)
+    cpCalls: cpFor_(me, emps), cpOn: true, hiddenRoles: hiddenRoles_(), cpOkPhones: [...cpApprovedPhones_()], cpMaster: perms_(me).has("import") || hasDesk_(me) ? cpMaster_() : [], dataCp: true, cpApprover: cpApprover_(me),   // 11.41: CP calling + approval (Admin / CEO)
     cpData: true,
     pagePerms: true,
     leadForm: true, cpLead: true, meetLoc: true, keepLead: true, fwNoShared: true, phoneEdit: true, cpShared: true, pinView: true, sharedLoan: true, stageNew: true, cpFirm: true, cpFirms: cpFirms_(), removeReq: canAskRemove_(me) || me.role === "Admin", removeReqs: removeReqsFor_(me), payReg: payoutReg_(me), payEdit: true, connInt: true, smSee: true, connVisit: true, connRem: true, mis: misData_(me), misEdit: canMis_(me),   // 11.29 · 11.30 payEdit ·   // 11.28: Team Lead asks Admin to remove a case · 11.27: CP firm drop-down from the "CP List" tab · 11.26: CP name (firm) + CP person name · 11.25: new case at its step; field SM leads = Own field work · 11.24: Lead Shared by sees their cases · 11.23: Admin sees PINs · 11.21: CP details when Lead Shared by = CP · 11.20: add a missing customer number in the case window · 11.19: no "Lead Shared by" for SM - Field work · 11.18: whoever fills the lead form can keep it until documents come · 11.17: Location in field work, CP in the lead form · 11.16: "SM - Field work" role and the "Fill the lead form" permission                                  // Admin can switch each tab on / off, incl. a person's own page tabs (11.15+)                                     // this server knows "CP data" contacts (11.13+)
@@ -683,6 +685,19 @@ function addListValue_(header, val) {
   sh.getRange(last + 2, c + 1).setValue(val);
 }
 
+// 11.45 (Suraj, 5 Dec): Admin can take a role / designation out of the drop-downs. Nobody's role changes; a role an active person still has can't be removed.
+function hiddenRoles_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty("hiddenRoles") || "[]"); } catch (e) { return []; } }
+function setRoleHidden_(me, role, hide) {
+  if (me.role !== "Admin") throw new Error("Only Admin can remove a designation");
+  role = String(role).trim(); if (!role) throw new Error("Choose a designation");
+  if (/^admin$/i.test(role)) throw new Error("Admin can't be removed");
+  let list = hiddenRoles_().filter(r => r.toLowerCase() !== role.toLowerCase());
+  if (hide) { const using = emps_().filter(e => e.active && String(e.role).toLowerCase() === role.toLowerCase());
+    if (using.length) throw new Error(role + " is still given to " + using.map(e => e.name).join(", ") + " – change their role first");
+    list.push(role); }
+  PropertiesService.getScriptProperties().setProperty("hiddenRoles", JSON.stringify(list.slice(0, 50)));
+  return { saved: true, hiddenRoles: list };
+}
 function updateEmp_(me, b) {
   const e = emps_().find(x => x.id === b.id);
   if (!e) throw new Error("Team member not found");
@@ -768,7 +783,8 @@ function mSheet_() { return sheet_("Field Work"); }
 function meetings_(me, isLead) {
   try {
     const sh = mSheet_(), n = sh.getLastRow() - 1, w = Math.min(MEET_COLS, sh.getMaxColumns());
-    let rows = n < 1 ? [] : sh.getRange(2, 1, n, w).getDisplayValues();
+    const w2 = Math.min(MEET_RATING_COL, sh.getMaxColumns());
+    let rows = n < 1 ? [] : sh.getRange(2, 1, n, w2).getDisplayValues();
     if (!isLead) rows = rows.filter(r => String(r[3]).trim() === me.id || norm_(r[2]) === norm_(me.name));
     return { meetings: rows };
   } catch (e) { return { meetings: [], meetingsError: String(e && e.message || e) }; }
@@ -796,10 +812,16 @@ function saveMeeting_(me, m) {
   const t = v => tidyText_(c(v));
   const row = [id, at, smName, smId, c(m.type).slice(0, 20), c(m.ent).slice(0, 40), person, entity, c(m.willing).slice(0, 10), t(m.existing).slice(0, 60),
     text_(c(m.phone).slice(0, 40)), t(m.purpose).slice(0, 100), t(m.outcome).slice(0, 120),
-    (/^(Interested|Not interested)$/.test(m.interest || "") ? m.interest : ""), t(m.remarks).slice(0, 300), c(m.tieup).slice(0, 10),
+    (/^(Interested|Not interested)$/.test(m.interest || "") ? m.interest : ""), t(m.remarks).slice(0, 1000), c(m.tieup).slice(0, 10),
     properName_(c(m.tieupWith)).slice(0, 100), t(m.passback).slice(0, 100), t(m.feedback).slice(0, 1000), now_(), me.name, properName_(c(m.location)).slice(0, 100)];
-  if (idx >= 0) sh.getRange(idx + 2, 1, 1, MEET_COLS).setValues([row]);
-  else sh.getRange(sh.getLastRow() + 1, 1, 1, MEET_COLS).setValues([row]);
+  const rowNo = idx >= 0 ? idx + 2 : sh.getLastRow() + 1;
+  sh.getRange(rowNo, 1, 1, MEET_COLS).setValues([row]);
+  if ("rating" in m) {                                       // 11.45: Rating 1–5 in column Y
+    if (sh.getMaxColumns() < MEET_RATING_COL) sh.insertColumnsAfter(sh.getMaxColumns(), MEET_RATING_COL - sh.getMaxColumns());
+    if (!String(sh.getRange(1, MEET_RATING_COL).getDisplayValue()).trim()) sh.getRange(1, MEET_RATING_COL).setValue("Rating");
+    const rt = /^[1-5]$/.test(String(m.rating)) ? Number(m.rating) : "";
+    sh.getRange(rowNo, MEET_RATING_COL).setValue(rt);
+  }
   return { saved: true, id };
 }
 // 11.27: the CP firm drop-down comes from the "CP List" tab (one row per CP firm). Columns found by header:
