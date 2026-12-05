@@ -2498,6 +2498,7 @@ function fsmBar(me,on){
   const pool=fsmPool(me);
   const fu=pool.filter(c=>caseStage(c)==="fu"),ln=pool.filter(atLoan),cl=pool.filter(c=>caseStage(c)==="closed"&&inRange(c.leadD||c.at));
   const t=[["fw","Meetings · "+meetingsInView().length,"pMeet"],["fu","My follow-up leads · "+fu.length+(fu.some(caseNew)?" 🔔":""),"pInt"],["rej","Rejected · "+fsmRej(me).length,"pInt"],["cases","Login · Sanction · Disbursal · "+ln.length+(ln.some(caseNew)?" 🔔":""),"pLoan"],["closed","Closed · "+cl.length,"pLoan"]].filter(x=>pageOk(x[2]));
+  if(S.cpOn)return "";   // 5 Dec: field SM's own leads are in the Lead Cases tab – My meetings shows only meetings
   return t.length>1?`<div class="tabs" style="margin-bottom:12px">${t.map(([k,l])=>`<button class="tab ${on===k?"on":""}" data-fsm="${k}">${l}</button>`).join("")}</div>`:""}
 function bindFsm(){document.querySelectorAll("[data-fsm]").forEach(b=>b.onclick=()=>{const k=b.dataset.fsm;if(k==="fw")view.etab="meet";else{view.etab="leads";view.ctab=k}render()})}
 const canLeadForm=()=>can("cases")||(!!S.leadForm&&can("leadForm"));
@@ -2514,7 +2515,7 @@ function bindEtabs(){document.querySelectorAll("[data-etab]").forEach(b=>b.oncli
   document.querySelectorAll("[data-sdr]").forEach(c=>{const go=()=>eodDrill(+c.dataset.sdr);c.onclick=go;c.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();go()}}})}
 function renderEmp(){
   const me=emp(view.who);if(!me){view.who="admin";return render()}
-  if(isFsmOwn(me)&&!view.etab)view.etab="meet";   // field SM lands on field work
+  if(isFsmOwn(me)&&(!view.etab||(S.cpOn&&view.etab!=="cp")))view.etab="meet";   // field SM lands on field work (no lead sub-tabs any more)
   if(ME&&pageKind(me)==="field"&&!pageOk("pMeet")){setApp(`<div style="font-size:20px;font-weight:700">${esc(me.name)}</div>`+noTabsMsg());return}
   if(ME&&pageKind(me)==="field"){view.etab="meet";
     $("#app").innerHTML=(view.who!==ME.id?`<div style="margin-bottom:14px"><div class="mute small">Meetings of</div><div style="font-size:20px;font-weight:700">${esc(me.name)}</div></div>`:`<div style="margin-bottom:14px"><div class="mute small">Good day,</div><div style="font-size:20px;font-weight:700">${esc(me.name)} – my meetings</div></div>`)+aMeetings();
