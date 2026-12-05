@@ -2369,6 +2369,8 @@ function openCpAdd(){const ap=!!S.cpAp,E=(S.allEmps||[]).filter(e=>e.active!==fa
   $("#cpSave").onclick=()=>go(false)}
 function openCp(id){const o=(S.cps||[]).find(x=>x.id===id);if(!o)return toast("CP not found – press ⟳ Refresh");const ap=!!S.cpAp,mine=!!ME&&(o.smId===ME.id||ap||ME.role==="Team Lead");
   const fu=d=>dpFmt(new Date(Date.now()+d*DAY)),hist=String(o.hist||"").split("\n").filter(Boolean);
+  // the last call result stays marked (Suraj, 5 Dec) – from history, or the stage for an Interested CP
+  const lastOut=((hist.map(x=>(x.match(/· Call – (Interested|Call back|No answer|Not interested)/)||[])[1]).find(Boolean))||(o.stage==="Interested"?"Interested":o.stage==="Not interested"?"Not interested":""));
   const f=(l,v)=>`<div class="prf"><span>${l}</span>${v?`<b>${v}</b>`:'<i class="prnf">Not filled</i>'}</div>`;
   const apprBox=o.stage==="Approved"?`<div class="cp-ok">✅ Approved by <b>${esc(o.apprBy)}</b> on ${esc(cpDt(o.apprAt))}${ap&&o.payOk?` · payout agreed <b>${esc(o.payOk)}</b>`:""}${ap&&o.apprNote?`<div class="small">${esc(o.apprNote)}</div>`:""}</div>`
     :o.stage==="Rejected"?`<div class="cp-no">✖ Rejected by <b>${esc(o.apprBy)}</b> on ${esc(cpDt(o.apprAt))}${ap&&o.apprNote?` – ${esc(o.apprNote)}`:""}</div>`:"";
@@ -2376,7 +2378,8 @@ function openCp(id){const o=(S.cps||[]).find(x=>x.id===id);if(!o)return toast("C
    <div class="mb">${apprBox}<div class="prgrid">
     <div class="card pad"><div style="font-weight:700;margin-bottom:6px">👤 CP details</div>${f("Mobile",`<a class="lnk" href="tel:${esc(o.phone.replace(/\s/g,""))}">${esc(o.phone)}</a>`)+f("Firm",esc(o.firm))+f("Type",esc(o.type))+f("Area",esc(o.area))+f("Calls made",String(o.calls))+f("Last called",esc(cpDt(o.lastAt)))+f("Next follow-up",o.stage==="Follow-up"||o.stage==="Interested"?esc(cpDt(o.fu)):"")}</div>
     ${mine&&o.stage!=="Rejected"?`<div class="card pad"><div style="font-weight:700;margin-bottom:6px">📞 Log a call</div>
-      <div class="cp-out">${["Interested","Call back","No answer","Not interested"].map(x=>`<button type="button" class="chip" data-cpout="${x}">${x}</button>`).join("")}</div>
+      ${lastOut?`<div class="small mute" style="margin:-2px 0 6px">Last call: <b style="color:${lastOut==="Interested"?"var(--green)":lastOut==="Not interested"?"var(--red)":"var(--amber)"}">${lastOut==="Interested"?"🔥 ":""}${esc(lastOut)}</b>${o.lastAt?" · "+esc(cpDt(o.lastAt)):""}</div>`:""}
+      <div class="cp-out">${["Interested","Call back","No answer","Not interested"].map(x=>`<button type="button" class="chip${x===lastOut?" on":""}" data-cpout="${x}">${x}</button>`).join("")}</div>
       <textarea id="cpRem" rows="2" placeholder="What did they say?" style="width:100%;margin-top:8px"></textarea>
       <div class="row" style="gap:6px;margin-top:8px;align-items:center"><span class="small mute">Next call</span><input id="cpFu" placeholder="dd Mon yyyy" style="width:140px">${[["Tomorrow",1],["+3 days",3],["+1 week",7]].map(([l,d])=>`<button type="button" class="chip" data-cpfu="${fu(d)}">${l}</button>`).join("")}</div>
       <button class="btn pri sm" id="cpCallSave" style="margin-top:10px">Save call</button></div>`:""}
@@ -2395,7 +2398,7 @@ function openCp(id){const o=(S.cps||[]).find(x=>x.id===id);if(!o)return toast("C
    </div></div>
    <div class="mf">${mine?`<button class="btn" id="cpEdit">✏ Edit details</button>`:""}<button class="btn" id="mc">Close</button></div>`;
   $("#modal").style.maxWidth="1000px";$("#mbg").classList.add("show");$("#modal").scrollTop=0;const close=()=>$("#mbg").classList.remove("show");$("#mx").onclick=close;$("#mc").onclick=close;
-  const fuI=$("#cpFu");if(fuI)datePick(fuI,{});let out="";
+  const fuI=$("#cpFu");if(fuI){datePick(fuI,{});if(o.fuT&&sod(o.fuT)>=sod(Date.now())&&lastOut!=="Not interested")fuI.value=dpFmt(new Date(o.fuT))}let out=lastOut;
   document.querySelectorAll("[data-cpout]").forEach(b=>b.onclick=()=>{out=b.dataset.cpout;document.querySelectorAll("[data-cpout]").forEach(x=>x.classList.toggle("on",x===b));if(out==="Not interested"&&fuI)fuI.value=""});
   document.querySelectorAll("[data-cpfu]").forEach(b=>b.onclick=()=>{fuI.value=b.dataset.cpfu});
   const save=(op,c,msg)=>write(api=>api.saveCp(op,{id:o.id,...c}),msg,"Saving…").then(ok=>{if(ok)close()});
