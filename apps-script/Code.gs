@@ -30,7 +30,7 @@
  * Calling List tab (all contacts to call; was "Leads") column K "Source" = Website / Import / Manual, column L "Customer request" = what a website visitor asked for.
  */
 
-const ROLES = ["Admin", "Manager", "Team Lead", "Sales Manager", "SM - Field work", "Telecaller Executive"];   // 11.16: SM - Field work
+const ROLES = ["Admin", "CEO", "Manager", "Team Lead", "Sales Manager", "SM - Field work", "Telecaller Executive"];   // 11.16: SM - Field work
 // ---- Permission levels: each role starts with its defaults; Admin can tick/untick extras per person
 // (saved in Employees column K as e.g. "+reports, -doAssign"). Admin always has everything.
 const PERM_KEYS = ["dash", "lead", "cases", "byemp", "assign", "import", "team", "logs", "meet", "conn", "reports", "perf",
@@ -39,6 +39,7 @@ const PERM_KEYS = ["dash", "lead", "cases", "byemp", "assign", "import", "team",
 const PAGE_KEYS = ["pDay", "pList", "pInt", "pLoan", "pCalls", "pMeet", "pConn"];  // on for everyone unless Admin switches one off
 const TAB_KEYS = PERM_KEYS.slice(0, 12).concat(["eod"]);
 const ROLE_PERMS = {
+  "CEO":       ["dash", "lead", "cases", "byemp", "assign", "import", "team", "logs", "meet", "conn", "reports", "perf", "eod", "doAssign", "caseEdit", "caseTL", "caseTransfer", "viewAs", "scopeAll"],   // 11.46: Deepak sir
   "Manager":   ["dash", "lead", "cases", "byemp", "assign", "import", "team", "logs", "meet", "conn", "reports", "eod", "doAssign", "caseEdit", "caseTL", "empEdit", "pinReset", "scopeAll"],
   "Team Lead": ["dash", "lead", "cases", "byemp", "assign", "import", "team", "logs", "meet", "conn", "doAssign", "caseEdit", "pinReset", "scopeTeam"],
   "Sales Manager": [],            // own field work page – Admin can add tabs / actions / wider data
@@ -46,8 +47,8 @@ const ROLE_PERMS = {
   "Telecaller Executive": []      // own calling page – Admin can add tabs / actions / wider data
 };
 const NOT_EMP = PERM_KEYS.filter(k => k !== "empEdit");     // only Managers can be allowed to add / edit / remove employees
-const PERM_ALLOWED = { "Manager": PERM_KEYS, "Team Lead": NOT_EMP, "Sales Manager": NOT_EMP, "SM - Field work": NOT_EMP.filter(k => k !== "pinReset"), "Telecaller Executive": NOT_EMP.filter(k => k !== "pinReset") };
-const ROLE_PAGE_OFF = { "SM - Field work": ["pDay", "pList", "pCalls"] };   // page tabs a role starts without   // what Admin may tick per role
+const PERM_ALLOWED = { "CEO": PERM_KEYS, "Manager": PERM_KEYS, "Team Lead": NOT_EMP, "Sales Manager": NOT_EMP, "SM - Field work": NOT_EMP.filter(k => k !== "pinReset"), "Telecaller Executive": NOT_EMP.filter(k => k !== "pinReset") };
+const ROLE_PAGE_OFF = { "SM - Field work": ["pDay", "pList", "pCalls"], "CEO": ["pDay", "pList", "pInt", "pLoan", "pCalls", "pMeet", "pConn"] };   // CEO has no calling page   // page tabs a role starts without   // what Admin may tick per role
 // Whose data someone sees: "all", "team" (their Team Lead's team) or "own"
 function scope_(e) { const p = perms_(e); return p.has("scopeAll") ? "all" : p.has("scopeTeam") ? "team" : "own"; }
 function hasDesk_(e) { const p = perms_(e); return rank_(e.role) <= rank_("Team Lead") || TAB_KEYS.some(k => p.has(k)); }
