@@ -372,6 +372,7 @@ ol.tl{list-style:none;margin:6px 0 0;padding:0 0 0 14px;border-left:2px solid va
 .cp-lock{background:#fff7e6;color:#7a4b00;border-color:#f3d19c}.cp-sig{color:var(--green);font-weight:600}.cp-nosig{color:#9a5b00}
 .rolechips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.rolechip{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:999px;padding:6px 8px 6px 12px;background:#fff;font-size:13px}.rolechip.off{opacity:.75;padding:3px 4px 3px 10px}.rc-x,.rc-back{border:0;background:#fee2e2;color:#b91c1c;border-radius:999px;width:22px;height:22px;cursor:pointer;font-size:11px}.rc-back{width:auto;padding:0 8px;background:var(--brand-soft);color:var(--brand)}.rc-lock{font-size:12px;opacity:.6}
 .mrate{display:flex;align-items:center;gap:2px}.mrate [data-r]{border:0;background:none;font-size:26px;line-height:1;color:#d6d9e0;cursor:pointer;padding:0 2px}.mrate [data-r].on{color:#f5a524}.mrate #m_rtxt{margin-left:8px}
+.mstars{color:#f5a524;letter-spacing:1px}.mstars .off{color:#d6d9e0}
 .cp-apbox{border-color:#9ec5ff;background:#f5f9ff}
 /* ===== Tablets, laptops, MacBooks (27 Nov): everything fits at any width ===== */
 /* tabs wrap onto a second line instead of hiding off-screen (phones keep the swipeable chips) */
@@ -1762,7 +1763,7 @@ function aMeetings(){
   h+=`<div class="stats">
     <div class="card stat"><span>Meetings</span><b>${list.length}</b><div class="small mute">${c(m=>m.type==="Physical")} physical · ${c(m=>m.type==="Call")} call</div></div>
     <div class="card stat"><span>Interested</span><b style="color:var(--green)">${c(m=>m.interest==="Interested")}</b><div class="small mute">${c(m=>m.interest==="Not interested")} not interested · ${c(m=>!m.interest)} not marked</div></div>
-    <div class="card stat"><span>Have a tie-up already</span><b>${c(m=>m.tieup==="Yes")}</b></div>
+    ${(()=>{const r=list.filter(m=>m.rating),avg=r.length?(r.reduce((a,m)=>a+m.rating,0)/r.length):0;return `<div class="card stat"><span>Rating</span><b>${r.length?avg.toFixed(1)+" ★":"—"}</b><div class="small mute">${c(m=>m.rating>=4)} rated 4★ or more · ${list.length-r.length} not rated</div></div>`})()}
     <div class="card stat"><span>Connectors & CPs</span><b>${c(m=>m.ent==="Connector"||m.ent==="CP")}</b></div>
     <div class="card stat"><span>Developers</span><b>${c(m=>m.ent==="Developer")}</b></div>
     <div class="card stat"><span>Bankers & customers</span><b>${c(m=>m.ent==="Banker"||m.ent==="Customer")}</b></div></div>`;
@@ -1773,24 +1774,24 @@ function aMeetings(){
     <select id="mInt"><option value="all">Interested & not</option>${[["Interested","Interested"],["Not interested","Not interested"],["none","Not marked yet"]].map(([k,l])=>`<option value="${k}" ${view.mInt===k?"selected":""}>${l}</option>`).join("")}</select>
     ${(()=>{const locs=[...new Set(all.map(m=>m.location).filter(Boolean))].sort();return locs.length?`<select id="mLoc"><option value="all">Location: all</option>${locs.map(s=>`<option ${view.mLoc===s?"selected":""}>${esc(s)}</option>`).join("")}</select>`:""})()}
     <select id="mType"><option value="all">Physical & call</option>${M_TYPES.map(s=>`<option ${view.mType===s?"selected":""}>${esc(s)}</option>`).join("")}</select>
-    ${view.who!=="admin"&&ME&&view.who===ME.id&&canLeadForm()?`<button class="btn" data-newcase>📝 Fill lead form</button>`:""}<button class="btn pri" id="mAdd">＋ Add meeting</button></div></div>`;
-  h+=`<div class="card tw"><table class="mtable"><tr><th>Timestamp</th>${isLead()?"<th>SM Name</th>":""}<th>Meeting Entity</th><th>Name of CP / Developer / Customer / Connector</th><th>Contact no</th><th>Location</th><th>Interested?</th><th>Purpose</th><th>Meeting Outcome</th><th>Remarks / Feedback</th><th></th></tr>`;
-  h+=list.map(m=>`<tr class="mrow"><td class="num small" style="white-space:nowrap">${m.at?fmt(m.at):"—"}<div class="mute">${esc(m.type)}</div></td>
+    <button class="btn pri" id="mAdd">＋ Add meeting</button></div></div>`;   /* 5 Dec: meetings page only for meetings – leads are filled from Lead Cases */
+  const mStars=n=>n?`<span class="mstars" title="${n} of 5">${"★".repeat(n)}<span class="off">${"★".repeat(5-n)}</span></span>`:'<span class="mute">—</span>';
+  const mMonth=t=>t?new Date(t).toLocaleDateString("en-IN",{month:"short",year:"numeric"}):"";
+  h+=`<div class="card tw"><table class="mtable"><tr><th>Meeting date</th>${isLead()?"<th>SM Name</th>":""}<th>Meeting entity</th><th>Name of the entity</th><th>Contact no</th><th>Location</th><th>Interested?</th><th>Rating</th><th>Detailed remarks</th><th></th></tr>`;
+  h+=list.map(m=>`<tr class="mrow"><td class="num small" style="white-space:nowrap">${m.at?fmt(m.at):"—"}<div class="mute">${[esc(m.type),m.at?mMonth(m.at):""].filter(Boolean).join(" · ")}</div></td>
     ${isLead()?`<td>${esc(m.sm)}</td>`:""}<td>${m.ent?`<span class="pill ${entCls(m.ent)}">${esc(m.ent)}</span>`:"—"}</td>
-    <td><b>${esc(m.person)||"—"}</b>${m.entity?`<div class="small mute">${esc(m.entity)}</div>`:""}${m.tieup==="Yes"?`<div class="small" style="color:var(--amber)">Tie-up${m.tieupWith?": "+esc(m.tieupWith):""}${m.passback?" · "+esc(m.passback):""}</div>`:""}</td>
+    <td><b>${esc(m.person)||esc(m.entity)||"—"}</b>${m.person&&m.entity?`<div class="small mute">${esc(m.entity)}</div>`:""}</td>
     <td class="num" style="white-space:nowrap">${m.phone?`<a href="${telHref(m.phone.split("/")[0])}" class="lnk">${esc(m.phone)}</a>`:"—"}</td><td>${esc(m.location)||"—"}</td>
-    <td>${intPill(m.interest)||"—"}${m.willing?`<div class="small mute" style="margin-top:3px">Willing: ${esc(m.willing)}</div>`:""}</td><td>${esc(m.purpose)||"—"}</td><td>${esc(m.outcome)||"—"}</td>
-    <td class="small" style="max-width:280px">${[m.remarks,m.feedback].filter(Boolean).map(esc).join("<br>")||'<span class="mute">—</span>'}</td>
-    <td style="white-space:nowrap">${mLeadBtn(m)}${canEditMeeting(m)?`<button class="btn sm" data-medit="${esc(m.id)}">✎ Edit</button>`:""}</td></tr>`).join("")||`<tr><td colspan="11"><div class="empty">No meetings in this period${all.length?" – try All time or clear the filters":" yet – add your first meeting"}.</div></td></tr>`;
+    <td>${intPill(m.interest)||"—"}</td><td style="white-space:nowrap">${mStars(m.rating)}</td>
+    <td class="small" style="max-width:340px">${[m.remarks,m.feedback,m.outcome].filter(Boolean).map(esc).join("<br>")||'<span class="mute">—</span>'}</td>
+    <td style="white-space:nowrap">${canEditMeeting(m)?`<button class="btn sm" data-medit="${esc(m.id)}">✎ Edit</button>`:""}</td></tr>`).join("")||`<tr><td colspan="10"><div class="empty">No meetings in this period${all.length?" – try All time or clear the filters":" yet – add your first meeting"}.</div></td></tr>`;
   h+=`</table></div>`;
   h+=`<div class="mcards">${list.map(m=>`<div class="card mcard"><div class="mc-top"><div><b>${esc(m.person)||esc(m.entity)||"—"}</b>${m.person&&m.entity?`<div class="small mute">${esc(m.entity)}</div>`:""}</div>
       ${canEditMeeting(m)?`<button class="btn sm" data-medit="${esc(m.id)}">✎ Edit</button>`:""}</div>
-    <div class="mc-tags">${m.ent?`<span class="pill ${entCls(m.ent)}">${esc(m.ent)}</span>`:""}${m.type?`<span class="pill s-new">${esc(m.type)}</span>`:""}${intPill(m.interest)}${m.willing?`<span class="pill ${yesCls(m.willing)}">Willing: ${esc(m.willing)}</span>`:""}</div>
+    <div class="mc-tags">${m.ent?`<span class="pill ${entCls(m.ent)}">${esc(m.ent)}</span>`:""}${m.type?`<span class="pill s-new">${esc(m.type)}</span>`:""}${intPill(m.interest)}${m.rating?mStars(m.rating):""}</div>
     <div class="small mute">${m.at?fmt(m.at):""}${isLead()&&m.sm?" · "+esc(m.sm):""}${m.location?" · 📍 "+esc(m.location):""}</div>
     ${m.phone?`<a class="btn call sm" style="margin-top:8px" href="${telHref(m.phone.split("/")[0])}">📞 ${esc(m.phone)}</a>`:""}
-    ${m.purpose||m.outcome?`<div class="small" style="margin-top:8px">${m.purpose?`<b>Purpose:</b> ${esc(m.purpose)}`:""}${m.purpose&&m.outcome?" · ":""}${m.outcome?`<b>Outcome:</b> ${esc(m.outcome)}`:""}</div>`:""}
-    ${m.tieup==="Yes"?`<div class="small" style="color:var(--amber);margin-top:4px">Tie-up${m.tieupWith?": "+esc(m.tieupWith):""}${m.passback?" · "+esc(m.passback):""}</div>`:""}
-    ${m.remarks||m.feedback?`<div class="small" style="margin-top:6px">${[m.remarks,m.feedback].filter(Boolean).map(esc).join("<br>")}</div>`:""}${mLeadBtn(m)?`<div style="margin-top:8px">${mLeadBtn(m)}</div>`:""}</div>`).join("")||`<div class="card empty">No meetings in this period${all.length?" – try All time or clear the filters":" yet – add your first meeting"}.</div>`}</div>`;
+    ${m.remarks||m.feedback||m.outcome?`<div class="small" style="margin-top:6px">${[m.remarks,m.feedback,m.outcome].filter(Boolean).map(esc).join("<br>")}</div>`:""}</div>`).join("")||`<div class="card empty">No meetings in this period${all.length?" – try All time or clear the filters":" yet – add your first meeting"}.</div>`}</div>`;
   return h;
 }
 function bindMeetings(){
