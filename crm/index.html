@@ -370,6 +370,7 @@ ol.tl{list-style:none;margin:6px 0 0;padding:0 0 0 14px;border-left:2px solid va
 .cp-ok{background:var(--green-soft);color:#14532d;border-radius:10px;padding:10px 12px;margin-bottom:10px}.cp-no{background:var(--red-soft);color:#7f1d1d;border-radius:10px;padding:10px 12px;margin-bottom:10px}
 .cp-hot{border-color:#f5c27a;background:#fffaf2}.cp-hot table{background:#fff}
 .cp-lock{background:#fff7e6;color:#7a4b00;border-color:#f3d19c}.cp-sig{color:var(--green);font-weight:600}.cp-nosig{color:#9a5b00}
+.rolechips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.rolechip{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:999px;padding:6px 8px 6px 12px;background:#fff;font-size:13px}.rolechip.off{opacity:.75;padding:3px 4px 3px 10px}.rc-x,.rc-back{border:0;background:#fee2e2;color:#b91c1c;border-radius:999px;width:22px;height:22px;cursor:pointer;font-size:11px}.rc-back{width:auto;padding:0 8px;background:var(--brand-soft);color:var(--brand)}.rc-lock{font-size:12px;opacity:.6}
 .cp-apbox{border-color:#9ec5ff;background:#f5f9ff}
 /* ===== Tablets, laptops, MacBooks (27 Nov): everything fits at any width ===== */
 /* tabs wrap onto a second line instead of hiding off-screen (phones keep the swipeable chips) */
@@ -759,13 +760,14 @@ const Script={
     return j},
   async login(login,pin){const j=await this.req("login",{login,pin});store(AUTH_KEY,{token:j.token,me:j.me});ME=j.me},
   async logout(){try{await this.req("logout",{})}catch(e){}store(AUTH_KEY,null);ME=null},
-  async load(){const j=this._fresh||await this.req("load");this._fresh=null;S=build(j.employees||[],j.leads||[],j.logs||[]);S.meetings=buildMeetings(j.meetings);S.meetErr=j.meetingsError||"";S.cases=buildCases(j.cases);S.conns=buildConns(j.connectors);S.connSrv=Array.isArray(j.connectors);S.cps=buildCp(j.cpCalls);S.cpOn=!!j.cpOn&&Array.isArray(j.cpCalls);S.cpAp=!!j.cpApprover;S.cpOk=new Set((j.cpOkPhones||[]).map(String));S.cpMaster=Array.isArray(j.cpMaster)?j.cpMaster:[];S.dataCp=!!j.dataCp;S.cpData=!!j.cpData;S.pagePerms=!!j.pagePerms;S.leadForm=!!j.leadForm;S.cpLead=!!j.cpLead;S.meetLoc=!!j.meetLoc;S.keepLead=!!j.keepLead;S.fwNoShared=!!j.fwNoShared;S.phoneEdit=!!j.phoneEdit;S.cpShared=!!j.cpShared;S.pinView=!!j.pinView;S.sharedLoan=!!j.sharedLoan;S.stageNew=!!j.stageNew;S.cpFirm=!!j.cpFirm;S.removeReq=!!j.removeReq;S.payReg=j.payReg&&Array.isArray(j.payReg.h)?j.payReg:null;S.mis=j.mis&&j.mis.h?j.mis:null;S.misEdit=!!j.misEdit;S.payEdit=!!j.payEdit;S.rr=Array.isArray(j.removeReqs)?j.removeReqs.map(r=>({id:r[0],at:r[1],code:r[2],name:r[3],phone:r[4],by:r[5],byId:r[6],reason:r[7],st:r[8],dAt:r[9],dBy:r[10],note:r[11]})):[];S.cpFirms=Array.isArray(j.cpFirms)?j.cpFirms.map(r=>({id:r[0]||"",name:r[1]||"",person:r[2]||"",phone:String(r[3]||"").split("/")[0].trim(),loc:r[4]||""})).filter(f=>f.name):[];S.stages=!!j.stages;S.srv2=Array.isArray(j.cases);S.xferAll=!!j.xferAll;S.connInt=!!j.connInt;S.connVisit=!!j.connVisit;S.connRem=!!j.connRem;S.smSee=!!j.smSee;S.transferTo=Array.isArray(j.transferTo)?j.transferTo.map(r=>({id:r[0],name:r[1],role:r[2]})):[];S.banks=Array.isArray(j.banks)?j.banks:null;S.lists=j.lists&&typeof j.lists==="object"?j.lists:null;S.stype=j.statusType||{};S.handTo=Array.isArray(j.handTo)?j.handTo.map(r=>({id:r[0],name:r[1],role:r[2]})):[];S.board=j.board&&typeof j.board==="object"?j.board:null;S.targets=Array.isArray(j.targets)?j.targets:[];S.boardNames=Array.isArray(j.boardNames)?j.boardNames:[];ME=j.me;SHEET_URL=j.sheetUrl||"";
+  async load(){const j=this._fresh||await this.req("load");this._fresh=null;S=build(j.employees||[],j.leads||[],j.logs||[]);S.meetings=buildMeetings(j.meetings);S.meetErr=j.meetingsError||"";S.cases=buildCases(j.cases);S.conns=buildConns(j.connectors);S.connSrv=Array.isArray(j.connectors);S.cps=buildCp(j.cpCalls);S.cpOn=!!j.cpOn&&Array.isArray(j.cpCalls);S.cpAp=!!j.cpApprover;S.hiddenRoles=Array.isArray(j.hiddenRoles)?j.hiddenRoles:null;S.cpOk=new Set((j.cpOkPhones||[]).map(String));S.cpMaster=Array.isArray(j.cpMaster)?j.cpMaster:[];S.dataCp=!!j.dataCp;S.cpData=!!j.cpData;S.pagePerms=!!j.pagePerms;S.leadForm=!!j.leadForm;S.cpLead=!!j.cpLead;S.meetLoc=!!j.meetLoc;S.keepLead=!!j.keepLead;S.fwNoShared=!!j.fwNoShared;S.phoneEdit=!!j.phoneEdit;S.cpShared=!!j.cpShared;S.pinView=!!j.pinView;S.sharedLoan=!!j.sharedLoan;S.stageNew=!!j.stageNew;S.cpFirm=!!j.cpFirm;S.removeReq=!!j.removeReq;S.payReg=j.payReg&&Array.isArray(j.payReg.h)?j.payReg:null;S.mis=j.mis&&j.mis.h?j.mis:null;S.misEdit=!!j.misEdit;S.payEdit=!!j.payEdit;S.rr=Array.isArray(j.removeReqs)?j.removeReqs.map(r=>({id:r[0],at:r[1],code:r[2],name:r[3],phone:r[4],by:r[5],byId:r[6],reason:r[7],st:r[8],dAt:r[9],dBy:r[10],note:r[11]})):[];S.cpFirms=Array.isArray(j.cpFirms)?j.cpFirms.map(r=>({id:r[0]||"",name:r[1]||"",person:r[2]||"",phone:String(r[3]||"").split("/")[0].trim(),loc:r[4]||""})).filter(f=>f.name):[];S.stages=!!j.stages;S.srv2=Array.isArray(j.cases);S.xferAll=!!j.xferAll;S.connInt=!!j.connInt;S.connVisit=!!j.connVisit;S.connRem=!!j.connRem;S.smSee=!!j.smSee;S.transferTo=Array.isArray(j.transferTo)?j.transferTo.map(r=>({id:r[0],name:r[1],role:r[2]})):[];S.banks=Array.isArray(j.banks)?j.banks:null;S.lists=j.lists&&typeof j.lists==="object"?j.lists:null;S.stype=j.statusType||{};S.handTo=Array.isArray(j.handTo)?j.handTo.map(r=>({id:r[0],name:r[1],role:r[2]})):[];S.board=j.board&&typeof j.board==="object"?j.board:null;S.targets=Array.isArray(j.targets)?j.targets:[];S.boardNames=Array.isArray(j.boardNames)?j.boardNames:[];ME=j.me;SHEET_URL=j.sheetUrl||"";
     const a=stored(AUTH_KEY);if(a){a.me=j.me;store(AUTH_KEY,a)}lastSync=Date.now()},
   async logCall(leadId,out,remark,fu,by,form,force,connector){return await this.req("logCall",{leadId,outcome:OUTCOMES[out].label,remark,followUp:toSheetTime(fu),form,force,connector})},
   async assign(ids,to){await this.req("assign",{ids,to:to||""})},
   async addLeads(list,meta){return await this.req("addLeads",{leads:list.map(x=>({...x,phone:normPhone(x.phone)})),meta:meta||null})},
   async addEmp(o){await this.req("addEmp",{...o,phone:o.phone?normPhone(o.phone):""})},
   async updateEmp(o){await this.req("updateEmp",{...o,phone:o.phone?normPhone(o.phone):""})},
+  async setRoleHidden(role,hidden){return await this.req("setRoleHidden",{role,hidden})},
   async resetPin(id,pin){await this.req("resetPin",{id,pin})},
   async changePin(oldPin,newPin){await this.req("changePin",{oldPin,newPin})},
   async removeEmp(id){return await this.req("removeEmp",{id})},
@@ -1885,7 +1887,7 @@ function aImport(){
    <label class="f">Customer name</label><input id="nName" style="width:100%" placeholder="e.g. Ramesh Kumar" value="${esc((view.nf||{}).name||"")}">
    <label class="f">Mobile number</label><input id="nPhone" inputmode="tel" style="width:100%" placeholder="10-digit mobile, e.g. 98765 43210" value="${esc((view.nf||{}).phone||"")}"><div id="nDup" class="impmsg"></div>
    <label class="f">City / area <span class="mute">(optional)</span></label><input id="nCity" style="width:100%" placeholder="e.g. Thane" value="${esc((view.nf||{}).city||"")}">
-   ${typeSel("nType")}${view.impType==="cp"?"":dsrcBlock("n")}
+   ${typeSel("nType")}<div class="dsrcwrap"${view.impType==="cp"?' style="display:none"':""}>${dsrcBlock("n")}</div>
    <label class="f">Who should call</label><select id="nEmp" style="width:100%">${tl?`<option value="">Choose…</option>`:`<option value="">Assign later</option>`}${asgOpts()}</select>
    <div style="margin-top:16px"><button class="btn pri" id="addOne">Add contact</button></div></div>
    <div class="card pad"><div class="imphead"><div><h3 style="margin:0">Import a list</h3>
@@ -1894,7 +1896,7 @@ function aImport(){
    <textarea id="bulk" class="impbox" spellcheck="false" placeholder="Name\tMobile\tCity (optional)&#10;Ramesh Kumar\t98765 43210\tThane&#10;Sunita Shah\t91234 56780">${esc(view.bulkText||"")}</textarea>
    <div id="impPrev"></div>
    ${S.cpData?`<div style="max-width:420px;margin-bottom:10px">${typeSel("bType")}</div>`:""}
-   ${view.impType==="cp"?"":`<div style="margin-bottom:12px">${dsrcBlock("b")}</div>`}
+   <div class="dsrcwrap" style="margin-bottom:12px${view.impType==="cp"?";display:none":""}">${dsrcBlock("b")}</div>
    <div class="impfoot"><div style="flex:1;min-width:240px"><label class="f" style="margin-top:0">Who should call these contacts</label><select id="bEmp" style="width:100%">${tl?"":`<option value="">Leave unassigned (assign later)</option>`}<option value="__auto">Share equally across ${tl?"my team":"all telecallers"}</option>${asgOpts()}</select><div id="impPlan" class="small mute" style="margin-top:6px"></div></div>
    <div style="align-self:flex-end"><button class="btn pri" id="doBulk" disabled>Import contacts</button></div></div>
    <p class="small mute" style="margin:10px 0 0">A duplicate = <b>same name and same mobile number</b>. Duplicates already in the calling list (any team), lines repeated in this list and invalid numbers are skipped automatically. The same number with a different name is added as a separate contact.</p></div></div>`;
@@ -1950,9 +1952,11 @@ function impCheckRemote(){clearTimeout(impTimer);impTimer=setTimeout(async()=>{i
   try{const j=await Script.req("checkPhones",{phones:keys});view.impRemote=Object.assign(view.impRemote||{},j.found||{});(view.impAsked=view.impAsked||new Set());keys.forEach(k=>view.impAsked.add(k))}catch(e){}
   view.impChecking=false;impPreview()},500)}
 const customRoles=()=>[...new Set((S.allEmps||S.employees||[]).map(e=>e.role).filter(isCustomRole))].sort();
-const roleOpts=sel=>ROLES.filter(r=>canManageRole(r)&&(r!=="Sales Manager"||r===sel)).map(   /* Sales Manager no longer offered (Suraj, 25 Nov) – kept only on old rows that have it */
+const roleHidden=r=>!!S.hiddenRoles&&S.hiddenRoles.some(x=>x.toLowerCase()===String(r).toLowerCase());
+const roleDefault=()=>["SM - Telecaller","Telecaller Executive","SM - Field work","Team Lead"].find(r=>!roleHidden(r)&&(ROLES.includes(r)||customRoles().includes(r)))||"";
+const roleOpts=sel=>ROLES.filter(r=>canManageRole(r)&&(r!=="Sales Manager"||r===sel)&&(!roleHidden(r)||r===sel)).map(   /* Sales Manager no longer offered (Suraj, 25 Nov) – kept only on old rows that have it */
   r=>`<option ${r===sel?"selected":""}>${r}</option>`).join("")
-  +customRoles().map(r=>`<option ${r===sel?"selected":""}>${esc(r)}</option>`).join("")
+  +customRoles().filter(r=>!roleHidden(r)||r===sel).map(r=>`<option ${r===sel?"selected":""}>${esc(r)}</option>`).join("")
   +(isMgr()?`<option value="__custom">✏ Type a designation…</option>`:"");
 /* When "Type a designation…" is picked, show a text box next to the list; returns the role to save (or "" if empty) */
 function bindRolePick(selId,boxId){const sel=$("#"+selId),box=$("#"+boxId);if(!sel||!box)return;
@@ -2007,16 +2011,23 @@ function openPerms(id){const e=emp(id);if(!e||e.role==="Admin")return;const base
     if(!on.length&&!off.length&&!scCh)return toast("Nothing changed");
     if(!await askOk({title:"Change "+e.name+"'s permissions?",ok:"Yes, save",body:`<ul>${on.map(k=>`<li>✅ <b>Allow</b>: ${esc(name(k))}</li>`).join("")}${off.map(k=>`<li>⛔ <b>Remove</b>: ${esc(name(k))}</li>`).join("")}${scCh?`<li>👁 <b>Data they see</b>: ${scName(scopeOf(cur))} → <b>${scName(sc)}</b></li>`:""}</ul><div class="small mute">${esc(e.name.split(" ")[0])} sees the change the next time their CRM refreshes.</div>`}))return;
     const done=btnBusy($("#psave"),"Saving…");if(await write(api=>api.setPerms(e.id,want),"Permissions saved for "+e.name,"Saving permissions for "+e.name+"…"))close();else done()}}
+/* 🏷 Roles / designations (Admin, server 11.45): remove one from the drop-downs, or bring it back. A role an active person has can't be removed. */
+function rolesCard(){const act=(S.allEmps||[]).filter(e=>e.active!==false),n=r=>act.filter(e=>String(e.role).toLowerCase()===r.toLowerCase()).length;
+  const all=[...new Set([...ROLES.filter(r=>r!=="Sales Manager"||n(r)),...customRoles()])],vis=all.filter(r=>!roleHidden(r)),hid=S.hiddenRoles||[];
+  return `<div class="card pad" style="margin-bottom:12px"><div class="row" style="justify-content:space-between;align-items:baseline"><h3 style="margin:0">🏷 Roles / designations</h3><span class="small mute">Remove one you don't use – it goes out of the Role drop-down. Nobody's role changes.</span></div>
+   <div class="rolechips">${vis.map(r=>{const c=n(r),lock=r==="Admin"||c>0;return `<span class="rolechip"><b>${esc(r)}</b><span class="mute">${c} ${c===1?"person":"people"}</span>${lock?`<span class="rc-lock" title="${r==="Admin"?"Admin can't be removed":"Still given to "+c+" – change their role first"}">🔒</span>`:`<button type="button" class="rc-x" data-rolehide="${esc(r)}" title="Remove ${esc(r)}">✕</button>`}</span>`}).join("")}</div>
+   ${hid.length?`<div class="small mute" style="margin-top:10px">Removed: ${hid.map(r=>`<span class="rolechip off">${esc(r)} <button type="button" class="rc-back" data-roleshow="${esc(r)}">↺ Bring back</button></span>`).join(" ")}</div>`:""}</div>`}
 function aTeam(){
   let h=can("empEdit")?`<div class="card pad" style="margin-bottom:12px"><h3>Add a team member</h3><div class="row">
    <input id="eName" placeholder="Name (used to log in)" style="flex:2;min-width:150px">
    <input id="ePhone" inputmode="tel" placeholder="Mobile (optional)" style="flex:2;min-width:150px">
-   <select id="eRole">${roleOpts("Telecaller Executive")}</select>
+   <select id="eRole">${roleOpts(roleDefault())}</select>
    <input id="eRoleC" placeholder="Designation, e.g. Operations Executive" maxlength="40" style="display:none;flex:2;min-width:200px">
    <select id="eTl" title="Team Lead"><option value="">No Team Lead</option>${teamLeads().map(t=>`<option value="${esc(t.id)}">Team: ${esc(t.name)}</option>`).join("")}</select>
    <input id="ePin" inputmode="numeric" maxlength="4" placeholder="First PIN (4 digits)" style="flex:1;min-width:140px">
    <button class="btn pri" id="addEmp">Add</button></div>
    <p class="small mute" style="margin:8px 0 0">They log in with this <b>name</b> and PIN (names must be unique), and can change the PIN later. Pick a <b>Team Lead</b> for telecallers – each Team Lead sees and assigns only their own team. Admin and Manager see everyone.</p></div>`:"";
+  if(ME&&ME.role==="Admin"&&S.hiddenRoles)h+=rolesCard();
   if(ME&&ME.role==="Admin")h+=`<div class="small" style="margin:0 0 12px;padding:10px 12px;background:var(--brand-soft);border-radius:10px">🛡 <b>Permissions:</b> each role starts with its usual access. Click <b>Permissions</b> on anyone to switch tabs, actions and whose data they see on or off for that one person. Admin always has full access.</div>`;
   if(ME&&ME.role==="Admin")h+=accessMatrix();
   h+=`<div class="card tw"><table><tr><th>ID</th><th>Name</th><th>Mobile</th><th>Role</th><th>Team Lead</th><th>Contacts</th><th>Access</th><th>${ME&&ME.role==="Admin"&&S.pinView?"PIN":"Login"}</th><th></th></tr>`;
@@ -2083,7 +2094,8 @@ function bindAdmin(){
   on("#impFileBtn","onclick",()=>$("#impFile").click());
   on("#impFile","onchange",e=>{const f=e.target.files[0];if(!f)return;if(/\.xlsx?$/i.test(f.name))return toast("For Excel files: select the columns in Excel, copy, and paste them here");
     const rd=new FileReader();rd.onload=()=>{bulk.value=String(rd.result||"");view.bulkText=bulk.value;impPreview();impCheckRemote()};rd.readAsText(f)});
-  ["#nType","#bType"].forEach(sel=>on(sel,"onchange",e=>{view.impType=e.target.value;["#nType","#bType"].forEach(x=>{const el=$(x);if(el){el.value=e.target.value;if(el.npPaint)el.npPaint()}})}));
+  ["#nType","#bType"].forEach(sel=>on(sel,"onchange",e=>{view.impType=e.target.value;["#nType","#bType"].forEach(x=>{const el=$(x);if(el){el.value=e.target.value;if(el.npPaint)el.npPaint()}});
+    document.querySelectorAll(".dsrcwrap").forEach(w=>w.style.display=view.impType==="cp"?"none":"")}));   /* CP Calling data: no "Where is this data from?" (Suraj, 5 Dec) */
   ["#nType","#bType"].forEach(x=>{const el=$(x);if(el)nicePick(el,[{v:"",ic:"📞",t:"Upload calling data",sub:"Customers to call about a loan"},{v:"cp",ic:"🤝",t:"CP Calling (channel partner)",sub:"Channel partners / connectors to call for files"}])});
   on("#doBulk","onclick",async()=>{const rows=parseBulk($("#bulk").value),ok=rows.filter(r=>r.st==="ok"||r.st==="samenum"),skip=rows.length-ok.length,to=$("#bEmp").value;
     if(!ok.length)return toast("Nothing to import – check the lines marked in red or orange");
@@ -2096,6 +2108,8 @@ function bindAdmin(){
       if(res&&res.skipped)toast(`${res.added} imported · ${res.skipped} skipped – already in the calling list`);
       view.bulkText="";view.impRows=[];view.tab="assign";render()}});
   bindRolePick("eRole","eRoleC");
+  document.querySelectorAll("[data-rolehide]").forEach(b=>b.onclick=async()=>{const r=b.dataset.rolehide;if(!await askOk({title:"Remove “"+r+"”?",body:"It won't show in the Role / designation drop-down any more. You can bring it back later.",ok:"Yes, remove"}))return;write(api=>api.setRoleHidden(r,true),"Removed – "+r,"Saving…")});
+  document.querySelectorAll("[data-roleshow]").forEach(b=>b.onclick=()=>write(api=>api.setRoleHidden(b.dataset.roleshow,false),"Back in the list – "+b.dataset.roleshow,"Saving…"));
   on("#addEmp","onclick",async()=>{const n=$("#eName").value.trim(),ph=$("#ePhone").value.trim(),pin=$("#ePin").value.trim(),role=pickedRole("eRole","eRoleC"),tl=$("#eTl").value;
     if(role.length<2)return toast("Type the designation (at least 2 letters)");
     if(n.length<2)return toast("Enter a name – it's used to log in");if(ph&&ph.replace(/\D/g,"").length<10)return toast("Mobile must be 10 digits (or leave it empty)");if(!validPin(pin))return toast("First PIN must be 4 digits");
