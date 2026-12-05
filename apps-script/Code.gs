@@ -136,7 +136,7 @@ function act_(me, b) {
       switch (b.action) {
         case "logCall":   return logCall_(me, b);
         case "assign":    can_(me, "doAssign"); if (!b.to) throw new Error("Choose a telecaller"); return assign_(b.ids || [], b.to, me);
-        case "addLeads":  can_(me, "import"); return addLeads_(b.leads || [], me);
+        case "addLeads":  can_(me, "import"); return addLeads_(b.leads || [], me, b.meta || null);
         case "checkPhones": can_(me, "import"); return checkPhones_(b.phones || []);
         case "addEmp":    need_(me, "Manager"); can_(me, "empEdit"); return addEmp_(me, b);
         case "updateEmp": need_(me, "Manager"); can_(me, "empEdit"); return updateEmp_(me, b);
@@ -161,11 +161,134 @@ function act_(me, b) {
     case "saveTargets": can_(me, "targetEdit"); return saveTargets_(me, b.month, b.list);
         case "setPerms":   need_(me, "Admin"); return setPerms_(me, b.id, b.perms || []);
         case "saveConnector":   return saveConnector_(me, b.c || {}, !!b.force);
+        case "saveCp":          return saveCp_(me, String(b.op || ""), b.c || {}, !!b.force);   // 11.41: CP calling (SM – Telecaller)
         case "removeConnector": if (me.role !== "Admin") throw new Error("Only Admin can remove a connector"); return removeConnector_(me, b.id);
         default: throw new Error("Unknown action: " + b.action);
       }
 }
 
+
+/* ---------------- 11.41: CP calling (SM – Telecaller, Suraj 5 Dec) ----------------
+   The telecaller calls Channel Partners and asks them to join SN. Each CP moves through stages:
+   To call → Follow-up → Interested → Approval pending → Approved / Rejected (or Not interested).
+   Files per month and the payout the CP asks for are filled by the SM; the payout SN agrees to and the
+   approval itself are done only by Admin or the CEO. One row per CP in the "CP Calling" tab. */
+const CP_HDR = ["CP ID", "Created", "SM ID", "SM Name", "CP Name", "Firm", "Phone", "Area", "CP Type", "Stage", "Next follow-up", "Last remark", "Last called", "Calls",
+  "Files per month", "Payout asked %", "Payout approved %", "Approval", "Approved by", "Approved at", "Approval note", "History", "Last updated", "Updated by", "Contract signed", "Contract date"];
+const CPX_ = Object.fromEntries(CP_HDR.map((h, i) => [h, i]));
+const CP_STAGES = ["To call", "Follow-up", "Interested", "Approval pending", "Approved", "Rejected", "Not interested"];
+// mobile numbers of CPs that Admin / CEO approved – a contract can be signed only with these
+function cpApprovedPhones_() { return memo_("cpOk", () => { const s = new Set(); try { cpAll_().forEach(x => { if (x.r[CPX_["Stage"]] === "Approved") { const k = phoneKey_(x.r[CPX_["Phone"]]); if (k.length === 10) s.add(k); } }); } catch (e) {} return s; }); }
+const cpApprover_ = me => !!me && (me.role === "Admin" || /^ceo$/i.test(String(me.role || "")));
+function cpSheet_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sh = ss.getSheetByName("CP Calling");
+  if (!sh) { sh = ss.insertSheet("CP Calling"); sh.getRange(1, 1, 1, CP_HDR.length).setValues([CP_HDR]); sh.setFrozenRows(1); }
+  else if (sh.getMaxColumns() < CP_HDR.length) sh.insertColumnsAfter(sh.getMaxColumns(), CP_HDR.length - sh.getMaxColumns());
+  return sh;
+}
+function cpAll_() {
+  const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName("CP Calling"); if (!sh) return [];
+  const n = sh.getLastRow() - 1; if (n < 1) return [];
+  return sh.getRange(2, 1, n, CP_HDR.length).getDisplayValues().map((r, i) => ({ r: r, row: i + 2 })).filter(x => String(x.r[CPX_["CP ID"]]).trim());
+}
+function cpCanSee_(me, r, emps) {
+  if (cpApprover_(me) || me.role === "Team Lead" || scope_(me) === "all") return true;
+  const lim = limit_(me, emps); return !lim || lim.has(String(r[CPX_["SM ID"]]).trim());
+}
+// the payout SN agreed and the approval note stay with Admin / CEO
+function cpFor_(me, emps) {
+  try { const ap = cpApprover_(me);
+    return cpAll_().filter(x => cpCanSee_(me, x.r, emps)).map(x => { const r = x.r.slice(); if (!ap) { r[CPX_["Payout approved %"]] = ""; r[CPX_["Approval note"]] = ""; } return r; });
+  } catch (e) { return []; }
+}
+function saveCp_(me, op, k, force) {
+  const c = v => String(v == null ? "" : v).replace(/[<>]/g, "").replace(/^[=+\-@']+/, "").replace(/\s+/g, " ").trim();
+  const emps = emps_(), sh = cpSheet_(), all = cpAll_(), at = now_(), ap = cpApprover_(me);
+  const pct = (v, lbl) => { const s = c(v).replace(/%/g, ""); if (!s) return ""; const n = Number(s); if (!(n >= 0 && n <= 10)) throw new Error(lbl + " should be a percent like 0.8"); return "'" + n + "%"; };
+  const hist = (r, line) => (at + " · " + me.name + " · " + line + (r ? "\n" + String(r[CPX_["History"]] || "") : "")).slice(0, 4000);
+  if (op === "add") {
+    const name = properName_(c(k.name)).slice(0, 100); if (name.length < 2) throw new Error("Enter the CP's name");
+    const ph = phoneKey_(k.phone); if (ph.length < 10) throw new Error("Enter the CP's 10-digit mobile number");
+    if (!force) { const d = all.find(x => phoneKey_(x.r[CPX_["Phone"]]) === ph); if (d) return { saved: false, dup: { id: d.r[CPX_["CP ID"]], name: d.r[CPX_["CP Name"]], sm: d.r[CPX_["SM Name"]], stage: d.r[CPX_["Stage"]] } }; }
+    let smId = me.id, smName = me.name;
+    if (k.sm && (ap || me.role === "Team Lead")) { const e = emps.find(x => x.id === k.sm || norm_(x.name) === norm_(k.sm)); if (e) { smId = e.id; smName = e.name; } }
+    let max = 0; all.forEach(x => { const m = String(x.r[CPX_["CP ID"]]).match(/^CP-(\d+)$/); if (m && +m[1] > max) max = +m[1]; });
+    const id = "CP-" + (max + 1), o = {};
+    CP_HDR.forEach(h => o[h] = "");
+    Object.assign(o, { "CP ID": id, "Created": "'" + at, "SM ID": smId, "SM Name": smName, "CP Name": name, "Firm": properName_(c(k.firm)).slice(0, 100), "Phone": text_(c(k.phone).slice(0, 20)),
+      "Area": properName_(c(k.area)).slice(0, 80), "CP Type": c(k.type).slice(0, 40), "Stage": "To call", "Calls": 0, "History": hist(null, "Added"), "Last updated": "'" + at, "Updated by": me.name });
+    sh.getRange(sh.getLastRow() + 1, 1, 1, CP_HDR.length).setValues([CP_HDR.map(h => o[h])]);
+    return { saved: true, id: id };
+  }
+  if (op === "fromConn") {   // a Field SM's interested connector goes to Admin / CEO for approval (needed before a contract is signed)
+    const cr = connAll_().find(r => String(r[K_["Connector ID"]]).trim() === String(k.connId || "").trim());
+    if (!cr) throw new Error("Connector " + (k.connId || "") + " not found – press ⟳ Refresh");
+    const lim = connScope_(me, emps); if (!canSeeConn_(cr, lim, emps)) throw new Error("You can only send your own connectors");
+    const ph = phoneKey_(cr[K_["Contact no of the Connector"]]); if (ph.length !== 10) throw new Error("Add the connector's 10-digit mobile first");
+    const had = all.find(y => phoneKey_(y.r[CPX_["Phone"]]) === ph);
+    if (had && /^(Approved|Approval pending)$/.test(had.r[CPX_["Stage"]])) return { saved: true, id: had.r[CPX_["CP ID"]], already: had.r[CPX_["Stage"]] };
+    const files = c(cr[K_["No of Files per month"]]), ask = c(cr[K_["Expected payout"]]).replace(/%/g, "");
+    const smName = String(cr[K_["SM Name"]] || "").trim(), smE = emps.find(e => e.id === String(cr[K_["SM ID"]]).trim() || norm_(e.name) === norm_(smName));
+    const line = "Sent for approval from field meeting " + cr[K_["Connector ID"]] + " (" + (smE ? smE.name : smName) + ")" + (files ? " – " + files + " files / month" : "") + (ask ? ", expects " + ask + "%" : "");
+    if (had) { const r = had.r.slice(); r[CPX_["Stage"]] = "Approval pending"; r[CPX_["Approval"]] = "Pending"; if (files) r[CPX_["Files per month"]] = "'" + files; if (ask && +ask >= 0 && +ask <= 10) r[CPX_["Payout asked %"]] = "'" + (+ask) + "%";
+      r[CPX_["History"]] = hist(r, line); r[CPX_["Last updated"]] = "'" + at; r[CPX_["Updated by"]] = me.name; r[CPX_["Phone"]] = text_(r[CPX_["Phone"]]);
+      sh.getRange(had.row, 1, 1, CP_HDR.length).setValues([r]); return { saved: true, id: r[CPX_["CP ID"]] }; }
+    let max = 0; all.forEach(y => { const m = String(y.r[CPX_["CP ID"]]).match(/^CP-(\d+)$/); if (m && +m[1] > max) max = +m[1]; });
+    const id = "CP-" + (max + 1), o = {}; CP_HDR.forEach(h => o[h] = "");
+    Object.assign(o, { "CP ID": id, "Created": "'" + at, "SM ID": smE ? smE.id : String(cr[K_["SM ID"]] || ""), "SM Name": smE ? smE.name : smName, "CP Name": properName_(c(cr[K_["Name of The Connector"]])),
+      "Phone": text_(c(cr[K_["Contact no of the Connector"]])), "Area": c(cr[K_["Area of Operation"]]), "CP Type": c(cr[K_["Connector Type"]]), "Stage": "Approval pending", "Approval": "Pending",
+      "Last remark": c(cr[K_["Remarks"]]).slice(0, 300), "Calls": 0, "Files per month": files ? "'" + files : "", "Payout asked %": ask && +ask >= 0 && +ask <= 10 ? "'" + (+ask) + "%" : "",
+      "History": hist(null, line), "Last updated": "'" + at, "Updated by": me.name });
+    sh.getRange(sh.getLastRow() + 1, 1, 1, CP_HDR.length).setValues([CP_HDR.map(h => o[h])]);
+    return { saved: true, id: id };
+  }
+  const x = all.find(y => String(y.r[CPX_["CP ID"]]).trim() === String(k.id || "").trim());
+  if (!x) throw new Error("CP " + (k.id || "") + " not found – press ⟳ Refresh");
+  const r = x.r.slice(), mine = String(r[CPX_["SM ID"]]).trim() === me.id;
+  const set = (h, v) => { r[CPX_[h]] = v; };
+  if (op === "decide") {
+    if (!ap) throw new Error("Only Admin or the CEO can approve a CP");
+    const ok = !!k.ok, pay = ok ? pct(k.payout, "Approved payout") : "";
+    if (ok && !pay) throw new Error("Enter the payout % you agree to");
+    set("Approval", ok ? "Approved" : "Rejected"); set("Stage", ok ? "Approved" : "Rejected"); set("Payout approved %", pay);
+    set("Approved by", me.name); set("Approved at", "'" + at); set("Approval note", c(k.note).slice(0, 300));
+    set("History", hist(r, ok ? "Approved" : "Rejected"));   // payout and note stay in their own columns (telecaller doesn't see them)
+  } else {
+    if (!mine && !ap && me.role !== "Team Lead") throw new Error("This CP is with " + r[CPX_["SM Name"]] + " – only they, Team Lead or Admin can update it");
+    if (op === "call") {
+      const out = c(k.outcome), rem = c(k.remark).slice(0, 300), fu = /^\d{4}-\d{2}-\d{2}( \d{2}:\d{2})?$/.test(String(k.followUp || "")) ? String(k.followUp) : "";
+      if (!/^(Interested|Call back|No answer|Not interested)$/.test(out)) throw new Error("Choose what happened on the call");
+      if (out !== "Not interested" && !fu) throw new Error("Set the next follow-up date");
+      const st = String(r[CPX_["Stage"]]);
+      set("Stage", out === "Not interested" ? "Not interested" : /^(Approval pending|Approved)$/.test(st) ? st : out === "Interested" || st === "Interested" ? "Interested" : "Follow-up");   // once a CP says yes they stay in Interested until terms go for approval
+      set("Next follow-up", fu ? "'" + fu : ""); set("Last remark", rem); set("Last called", "'" + at); set("Calls", (Number(r[CPX_["Calls"]]) || 0) + 1);
+      set("History", hist(r, "Call – " + out + (rem ? ": " + rem : "") + (fu ? " · next " + fu : "")));
+    } else if (op === "propose") {
+      const files = c(k.files).slice(0, 20), ask = pct(k.payoutAsk, "Payout asked");
+      if (!files) throw new Error("Enter how many files per month the CP can give");
+      if (/^(Approved|Rejected)$/.test(String(r[CPX_["Stage"]])) && !ap) throw new Error("This CP is already " + r[CPX_["Stage"]]);
+      set("Files per month", "'" + files); set("Payout asked %", ask); set("Stage", "Approval pending"); set("Approval", "Pending");
+      set("History", hist(r, "Sent for approval – " + files + " files / month" + (ask ? ", asks " + String(ask).replace("'", "") : "") + (k.remark ? " – " + c(k.remark).slice(0, 120) : "")));
+    } else if (op === "contract") {   // only after Admin / CEO approved
+      if (String(r[CPX_["Stage"]]) !== "Approved") throw new Error("Contract can be signed only after Admin / CEO (Deepak sir) approve this CP");
+      const yes = !!k.yes; if (!yes && !ap) throw new Error("Only Admin or the CEO can undo a signed contract");
+      const d = /^\d{4}-\d{2}-\d{2}$/.test(String(k.date || "")) ? k.date : at.slice(0, 10);
+      set("Contract signed", yes ? "Yes" : ""); set("Contract date", yes ? "'" + d : "");
+      set("History", hist(r, yes ? "Contract signed on " + d : "Contract mark removed"));
+    } else if (op === "edit") {
+      const name = properName_(c(k.name)).slice(0, 100); if (name.length < 2) throw new Error("Enter the CP's name");
+      const ph = phoneKey_(k.phone); if (ph.length < 10) throw new Error("Enter the CP's 10-digit mobile number");
+      set("CP Name", name); set("Firm", properName_(c(k.firm)).slice(0, 100)); set("Phone", text_(c(k.phone).slice(0, 20))); set("Area", properName_(c(k.area)).slice(0, 80)); set("CP Type", c(k.type).slice(0, 40));
+      if (k.sm && (ap || me.role === "Team Lead")) { const e = emps.find(y => y.id === k.sm); if (e) { set("SM ID", e.id); set("SM Name", e.name); } }
+    } else throw new Error("Unknown CP action");
+  }
+  set("Last updated", "'" + at); set("Updated by", me.name);
+  ["Created", "Phone", "Next follow-up", "Last called", "Approved at", "Contract date", "Files per month", "Payout asked %", "Payout approved %"].forEach(h => { const v = String(r[CPX_[h]] || ""); if (v && !v.startsWith("'") && (/^\d/.test(v))) r[CPX_[h]] = "'" + v; });
+  if (!ap) { const cur = x.r; r[CPX_["Payout approved %"]] = cur[CPX_["Payout approved %"]] ? "'" + cur[CPX_["Payout approved %"]] : ""; r[CPX_["Approval note"]] = cur[CPX_["Approval note"]]; }
+  sh.getRange(x.row, 1, 1, CP_HDR.length).setValues([r]);
+  return { saved: true, id: r[CPX_["CP ID"]] };
+}
 /* ---------------- connectors ---------------- */
 // "Connectors" tab: one row per connector meeting. Columns A–N follow the team's own connector sheet; O–S are filled by the CRM.
 const CONN_HDR = ["Timestamp", "Date", "SM Name", "Meeting Type", "Connector Type", "Name of The Connector", "Contact no of the Connector",
@@ -239,6 +362,8 @@ function saveConnector_(me, k, force) {
   const visit = k.visit === undefined ? (old ? String(old[K_["Expected visit date"]] || "") : "") : (/^\d{4}-\d{2}-\d{2}$/.test(String(k.visit)) ? "'" + k.visit : "");   // 11.36
   const remarks = k.remarks === undefined ? (old ? String(old[K_["Remarks"]] || "") : "") : String(k.remarks || "").replace(/[<>]/g, "").replace(/^[=+\-@']+/, "").replace(/[ \t]+/g, " ").trim().slice(0, 500);   // 11.37
   const yn = /^(yes|no)$/i.test(String(k.signed || "")) ? (String(k.signed)[0].toUpperCase() + String(k.signed).slice(1).toLowerCase()) : "";
+  if (yn === "Yes" && !(old && String(old[K_["Contract form Signed"]]).trim() === "Yes") && !cpApprovedPhones_().has(ph))   // 11.41
+    throw new Error("Contract can be signed only after Admin / CEO (Deepak sir) approve this CP – press 📨 Send for approval first");
   const o = {
     "Timestamp": old ? "'" + old[K_["Timestamp"]] : "'" + now_(), "Date": "'" + date, "SM Name": smName, "Meeting Type": t(k.meetType).slice(0, 60),
     "Connector Type": t(k.connType).slice(0, 60), "Name of The Connector": name, "Contact no of the Connector": text_(c(k.phone).slice(0, 40)),
@@ -249,6 +374,12 @@ function saveConnector_(me, k, force) {
   const row = CONN_HDR.map(h => o[h]);
   if (rowNo >= 2) sh.getRange(rowNo, 1, 1, CONN_COLS).setValues([row]);
   else sh.getRange(sh.getLastRow() + 1, 1, 1, CONN_COLS).setValues([row]);
+  if (yn === "Yes" && !(old && String(old[K_["Contract form Signed"]]).trim() === "Yes")) {   // 11.41: the approved CP row shows the contract too
+    try { const x = cpAll_().find(y => phoneKey_(y.r[CPX_["Phone"]]) === ph && y.r[CPX_["Stage"]] === "Approved");
+      if (x && x.r[CPX_["Contract signed"]] !== "Yes") { const at = now_(), csh = cpSheet_();
+        csh.getRange(x.row, CPX_["Contract signed"] + 1, 1, 2).setValues([["Yes", "'" + at.slice(0, 10)]]);
+        csh.getRange(x.row, CPX_["History"] + 1).setValue((at + " · " + me.name + " · Contract signed (field meeting " + id + ")\n" + String(x.r[CPX_["History"]] || "")).slice(0, 4000)); } } catch (e) {}
+  }
   return { saved: true, id };
 }
 function removeConnector_(me, id) {
@@ -332,7 +463,7 @@ function memo_(k, f) { if (!MEMO_) return f(); if (!(k in MEMO_)) MEMO_[k] = f()
 function load_(me) { MEMO_ = {}; try { return loadAll_(me); } finally { MEMO_ = null; } }
 function loadAll_(me) {
   const emps = emps_(), isLead = hasDesk_(me), lim = limit_(me, emps);
-  let leads = rows_("Leads", 12), logs = rows_("CallLogs", 10), people = isLead ? emps : [me];
+  let leads = rows_("Leads", leadCols_()), logs = rows_("CallLogs", 10), people = isLead ? emps : [me];
   const allLogs = logs;
   if (lim) {                                           // own contacts, or their team's – Admin can widen this per person
     if (isLead) people = emps.filter(x => lim.has(x.id));
@@ -351,6 +482,7 @@ function loadAll_(me) {
     transferTo: transferTargets_(me, emps).map(x => [x.id, x.name, x.role]), xferAll: true,   // 11.32: everyone can transfer the cases they handle · 11.31: Team Lead any case
     handTo: handTargets_(me, emps).map(x => [x.id, x.name, x.role]),
     connectors: connectorsFor_(me, emps),
+    cpCalls: cpFor_(me, emps), cpOn: true, cpOkPhones: [...cpApprovedPhones_()], cpMaster: perms_(me).has("import") || hasDesk_(me) ? cpMaster_() : [], dataCp: true, cpApprover: cpApprover_(me),   // 11.41: CP calling + approval (Admin / CEO)
     cpData: true,
     pagePerms: true,
     leadForm: true, cpLead: true, meetLoc: true, keepLead: true, fwNoShared: true, phoneEdit: true, cpShared: true, pinView: true, sharedLoan: true, stageNew: true, cpFirm: true, cpFirms: cpFirms_(), removeReq: canAskRemove_(me) || me.role === "Admin", removeReqs: removeReqsFor_(me), payReg: payoutReg_(me), payEdit: true, connInt: true, smSee: true, connVisit: true, connRem: true, mis: misData_(me), misEdit: canMis_(me),   // 11.29 · 11.30 payEdit ·   // 11.28: Team Lead asks Admin to remove a case · 11.27: CP firm drop-down from the "CP List" tab · 11.26: CP name (firm) + CP person name · 11.25: new case at its step; field SM leads = Own field work · 11.24: Lead Shared by sees their cases · 11.23: Admin sees PINs · 11.21: CP details when Lead Shared by = CP · 11.20: add a missing customer number in the case window · 11.19: no "Lead Shared by" for SM - Field work · 11.18: whoever fills the lead form can keep it until documents come · 11.17: Location in field work, CP in the lead form · 11.16: "SM - Field work" role and the "Fill the lead form" permission                                  // Admin can switch each tab on / off, incl. a person's own page tabs (11.15+)                                     // this server knows "CP data" contacts (11.13+)
@@ -372,7 +504,7 @@ function logCall_(me, b) {
   if (open && rank_(me.role) > rank_("Team Lead")) throw new Error("This customer is now with your Team Lead – you can view the updates only");
   let prep = null;
   if (b.outcome === "Interested" && !open && b.form && !isCP) {             // lead form filled in the call window – check it before saving anything
-    const lc = leads.getRange(r, 1, 1, 12).getDisplayValues()[0];
+    const lc = leads.getRange(r, 1, 1, leadCols_()).getDisplayValues()[0];
     prep = prepareCase_(me, Object.assign({}, b.form, { Remarks: b.remark || b.form.Remarks || "" }), !!b.force, String(b.form.to || ""),
       { contactId: lead[0], phone: lead[2], name: lead[1], source: String(lc[10]).trim() === "Website" ? "Website" : "Telecalling" });
     if (prep.duplicate) return prep;                                // nothing saved yet – the caller decides
@@ -389,7 +521,7 @@ function logCall_(me, b) {
     return { saved: true, connector: res.id };
   }
   if (b.outcome === "Interested" && !open) {                      // older website without the form: hand the customer to the Team Lead
-    const lc = leads.getRange(r, 1, 1, 12).getDisplayValues()[0];
+    const lc = leads.getRange(r, 1, 1, leadCols_()).getDisplayValues()[0];
     const code = createCase_(me, lc, b.remark || "");
     return { saved: true, caseCode: code };
   }
@@ -412,7 +544,27 @@ function assign_(ids, to, me) {
   return { updated: c };
 }
 
-function addLeads_(list, me) {
+// 11.41: Calling List M–P = which CP gave this customer data, the CP's mobile, who brought it (Field SM / direct) and the import batch
+const LEAD_DATA_HDR = ["Data from CP", "CP mobile", "Brought by", "Batch"], LEAD_COLS = 16;
+function leadCols_() {
+  return memo_("leadCols", () => { try { const sh = sheet_("Leads");
+    if (sh.getMaxColumns() < LEAD_COLS) sh.insertColumnsAfter(sh.getMaxColumns(), LEAD_COLS - sh.getMaxColumns());
+    const h = sh.getRange(1, 13, 1, 4).getDisplayValues()[0];
+    if (h.some(v => !String(v).trim())) sh.getRange(1, 13, 1, 4).setValues([LEAD_DATA_HDR]);
+  } catch (e) {} return LEAD_COLS; });
+}
+// one CP list for every drop-down: CP Calling (telecallers) + Connectors (Field SM meetings) + CP List tab. Same mobile = same CP.
+function cpMaster_() {
+  return memo_("cpMaster", () => { const out = [], seen = new Map();
+    const add = (name, firm, phone, area, from, stage) => { name = String(name || "").trim(); if (!name) return; const k = phoneKey_(phone) || "n:" + name.toLowerCase();
+      const o = seen.get(k); if (o) { if (!o.firm && firm) o.firm = firm; if (!o.area && area) o.area = area; if (o.from.indexOf(from) < 0) o.from.push(from); if (stage && !o.stage) o.stage = stage; return; }
+      const x = { name: name, firm: String(firm || "").trim(), phone: String(phone || "").trim(), area: String(area || "").trim(), from: [from], stage: stage || "" }; seen.set(k, x); out.push(x); };
+    try { cpAll_().forEach(x => { const r = x.r; if (r[CPX_["Stage"]] === "Rejected" || r[CPX_["Stage"]] === "Not interested") return; add(r[CPX_["CP Name"]], r[CPX_["Firm"]], r[CPX_["Phone"]], r[CPX_["Area"]], "CP calling", r[CPX_["Stage"]]); }); } catch (e) {}
+    try { connRows_().forEach(r => { if (/^not/i.test(String(r[K_["Interested?"]] || ""))) return; add(r[K_["Name of The Connector"]], r[K_["Connector Type"]], r[K_["Contact no of the Connector"]], r[K_["Area of Operation"]], "Field meeting " + r[K_["SM Name"]]); }); } catch (e) {}
+    try { cpFirms_().forEach(f => add(f[2] || f[1], f[1], f[3], f[4], "CP List")); } catch (e) {}
+    return out.sort((a, b) => a.name.localeCompare(b.name)).map(x => [x.name, x.firm, x.phone, x.area, x.from.join(", "), x.stage]); });
+}
+function addLeads_(list, me, meta) {
   const team = me ? limit_(me, emps_()) : null;
   if (team) {   // people who see only their team (or own) add contacts straight into it
 
@@ -437,8 +589,14 @@ function addLeads_(list, me) {
   const at = now_();
   const src = list.length > 1 ? "Import" : "Manual";
   // data type: connectors / channel partners are saved as "CP data" – an Interested call on them adds a connector, not a lead case
-  const out = keep.map(x => ["L" + (++max), properName_(x.name), text_(x.phone), properName_(x.city || ""), x.assignedTo || "", "New", "", "", "", at, x.type === "cp" ? "CP data" : src]);
-  if (out.length) sh.getRange(sh.getLastRow() + 1, 1, out.length, 11).setValues(out);
+  meta = meta || {}; const cl = v => String(v == null ? "" : v).replace(/[<>]/g, "").replace(/^[=+\-@']+/, "").replace(/\s+/g, " ").trim();
+  const dcp = properName_(cl(meta.dataCp)).slice(0, 80), dph = phoneKey_(meta.dataCpPh), by = cl(meta.broughtBy).slice(0, 60);
+  if (dcp && dph && dph.length !== 10) throw new Error("The CP's mobile should have 10 digits");
+  const batch = dcp ? "'" + at.slice(0, 16) + " · " + keep.length + " contacts" : "";
+  leadCols_();
+  const out = keep.map(x => ["L" + (++max), properName_(x.name), text_(x.phone), properName_(x.city || ""), x.assignedTo || "", "New", "", "", "", at, x.type === "cp" ? "CP data" : src, "",
+    x.type === "cp" ? "" : dcp, x.type === "cp" || !dph ? "" : text_(dph.slice(0, 5) + " " + dph.slice(5)), x.type === "cp" || !dcp ? "" : by || "Direct from CP", x.type === "cp" ? "" : batch]);
+  if (out.length) sh.getRange(sh.getLastRow() + 1, 1, out.length, LEAD_COLS).setValues(out);
   return { added: out.length, skipped: skipped.length, dups: skipped.slice(0, 20) };
 }
 // last 10 digits of an Indian mobile (drops +91 / 0 in front)
@@ -853,13 +1011,19 @@ function createCase_(me, lc, remark) {
   row[C_["Contact ID"]] = lc[0]; row[C_["Team Lead"]] = tl ? tl.name : ""; row[C_["Telecaller ID"]] = String(lc[4]).trim();
   row[C_["Last updated"]] = now_(); row[C_["Updated by"]] = me.name;
   row[C_["Next follow-up"]] = Utilities.formatDate(now, "Asia/Kolkata", "yyyy-MM-dd");   // a new case shows in the Team Lead's Today list
+  if (String(lc[12] || "").trim()) {   // 11.41: customer data given by a CP → the CP goes into the case, so the payout reaches the right CP
+    const m = cpMaster_().find(x => (phoneKey_(lc[13]) && phoneKey_(x[2]) === phoneKey_(lc[13])) || norm_(x[0]) === norm_(lc[12]));
+    row[C_["Connector Name"]] = String(lc[12]).trim(); row[C_["Connector Contact No"]] = text_(String(lc[13] || "").trim());
+    row[C_["Connector Location"]] = m ? m[3] : ""; row[C_["CP Name"]] = m && m[1] ? m[1] : String(lc[12]).trim();
+    row[C_["Remarks"]] = (row[C_["Remarks"]] ? row[C_["Remarks"]] + "\n" : "") + "Data from CP " + String(lc[12]).trim() + (lc[14] ? " (via " + String(lc[14]).trim() + ")" : "");
+  }
   const sh = caseSheet_(); sh.getRange(sh.getLastRow() + 1, 1, 1, CASE_COLS).setValues([row]);
   return code;
 }
 function createCaseFor_(me, leadId) {                                  // open a case by hand for an Interested contact
   const leads = sheet_("Leads"), r = findRow_(leads, leadId);
   if (!r) throw new Error("Contact " + leadId + " not found");
-  const lc = leads.getRange(r, 1, 1, 12).getDisplayValues()[0];
+  const lc = leads.getRange(r, 1, 1, leadCols_()).getDisplayValues()[0];
   if (caseRows_().some(x => String(x[C_["Contact ID"]]).trim() === String(lc[0]).trim())) throw new Error("This customer already has a case");
   const lim = limit_(me, emps_());
   if (lim && !lim.has(String(lc[4]).trim())) throw new Error("This contact isn't in your team");
