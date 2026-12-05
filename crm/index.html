@@ -863,8 +863,16 @@ function showBoot(){if($("#bootBox"))return;const steps=["Checking your login…
 /* Button shows a spinner while it works; returns a function that puts the button back */
 function btnBusy(b,label){if(!b)return()=>{};const old=b.innerHTML;b.disabled=true;b.innerHTML=`<span class="spin"></span> ${label}`;return()=>{b.disabled=false;b.innerHTML=old}}
 let SILENT=false;   // the 1-minute auto refresh runs quietly – no loading bar
+/* the 60-second background refresh must not wipe what someone is typing or jump the page (Suraj, 6 Dec) */
+function snapUI(){const v={};document.querySelectorAll("#app input[id],#app textarea[id],#app select[id]").forEach(el=>{if(el.type!=="checkbox"&&el.type!=="radio"&&el.type!=="file")v[el.id]=el.value});
+  const a=document.activeElement;return {v,y:window.scrollY,x:window.scrollX,tw:[...document.querySelectorAll("#app .tw,#app .prbox")].map(e=>[e.scrollTop,e.scrollLeft]),
+    focus:a&&a.id&&/^(INPUT|TEXTAREA)$/.test(a.tagName)?[a.id,a.selectionStart,a.selectionEnd]:null}}
+function restoreUI(k){if(!k)return;Object.entries(k.v).forEach(([id,val])=>{const el=document.getElementById(id);if(el&&el.value!==val&&!el.disabled&&!el.readOnly)el.value=val});
+  document.querySelectorAll("#app .tw,#app .prbox").forEach((e,i)=>{const t=k.tw[i];if(t){e.scrollTop=t[0];e.scrollLeft=t[1]}});window.scrollTo(k.x,k.y);
+  if(k.focus){const el=document.getElementById(k.focus[0]);if(el){el.focus({preventScroll:true});try{el.setSelectionRange(k.focus[1],k.focus[2])}catch(e){}}}}
 async function reload(){
   if(!mcp){render();return}
+  const keepUI=SILENT?snapUI():null;
   BUSY=true;setSync();
   try{
     try{await LIVE.load()}catch(e){if(e&&e.retryable){await new Promise(r=>setTimeout(r,(e.retryAfterMs||800)+Math.random()*600));await LIVE.load()}else throw e}
@@ -875,7 +883,7 @@ async function reload(){
     if(MODE!=="live"){MODE="demo";await Demo.load()}
     demoReason=explain(e)+(MODE==="demo"?" Showing sample data meanwhile – changes are NOT saved.":"");
   }
-  BUSY=false;SILENT=false;render();
+  BUSY=false;SILENT=false;render();restoreUI(keepUI);
 }
 let WRITING=false,procT=null;
 function showProc(t){$("#procT").textContent=t||"Saving…";$("#procS").textContent="Please wait – updating the Google Sheet";clearTimeout(procT);procT=setTimeout(()=>{$("#proc").classList.add("show");
@@ -906,7 +914,8 @@ function setSync(){
   if($("#chPin"))$("#chPin").onclick=openChangePin;
 }
 $("#refresh").onclick=()=>{if(!BUSY&&MODE!=="login")reload()};
-setInterval(()=>{if(MODE==="live"&&!BUSY&&document.visibilityState==="visible"&&!$("#mbg").classList.contains("show")){SILENT=true;reload()}},60000);
+setInterval(()=>{const a=document.activeElement,typing=a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&a.type!=="search";
+  if(MODE==="live"&&!BUSY&&!typing&&document.visibilityState==="visible"&&!$("#mbg").classList.contains("show")){SILENT=true;reload()}},60000);
 
 /* ================= LOGIN ================= */
 function showLogin(err){
