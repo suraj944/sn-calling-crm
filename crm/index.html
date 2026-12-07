@@ -2555,7 +2555,9 @@ function renderEmp(){
   const myLeadsP=leadsIn(mine),myLeads=mine.filter(isLeadC);
   /* Leads tab follows the date chosen above (by lead date) */
   // Team Leads: Mine (filled by me or with me) · My team (filled by a team member, by ID or SM Name) · All · one member
-  const isMine2=c=>sharedByMe(c,me)||c["Telecaller ID"]===me.id||(me.role==="Team Lead"&&c.tlId===me.id)||(isFieldSM(me)&&!String(c["Telecaller ID"]||"").trim()&&normName(c["SM Name"])===normName(me.name));
+  const isMine0=c=>sharedByMe(c,me)||c["Telecaller ID"]===me.id||(me.role==="Team Lead"&&c.tlId===me.id)||(isFieldSM(me)&&!String(c["Telecaller ID"]||"").trim()&&normName(c["SM Name"])===normName(me.name));
+  /* Team Lead's My follow-up = her own cases only (SM = her). A case of another SM that she only handles shows in My Team Lead Cases (Suraj, 7 Dec) */
+  const isMine2=c=>{if(me.role!=="Team Lead")return isMine0(c);const sm=String(c["SM Name"]||"").trim();return sm?normName(sm)===normName(me.name):isMine0(c)};
   const tMates=me.role==="Team Lead"?(S.allEmps||[]).filter(e=>e.active!==false&&e.id!==me.id&&teamOf(e)===me.id).sort((a,b)=>a.name.localeCompare(b.name)):[];
   const mateOf=c=>tMates.find(e=>c["Telecaller ID"]===e.id||normName(c["SM Name"])===normName(e.name));
   const intF=tMates.length?(view.intF&&view.intF!=="mine"?view.intF:"all"):"mine",inP=c=>inRange(c.leadD||c.at),byDate=(a,b)=>(b.leadD||b.at||0)-(a.leadD||a.at||0);
