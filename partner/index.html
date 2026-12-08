@@ -85,6 +85,11 @@ details.rm ul{margin:8px 0 0;padding-left:18px;color:#3b4148}details.rm li{margi
 .empty{text-align:center;color:var(--mute);padding:28px 10px}
 .hp{position:absolute;left:-5000px}
 .foot{text-align:center;color:var(--mute);font-size:12.5px;margin-top:18px}
+/* show / hide password */
+.pwrap{position:relative}.pwrap input{padding-right:48px}
+.eye{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:40px;height:40px;border:0;background:none;border-radius:8px;color:var(--mute);cursor:pointer;display:grid;place-items:center}
+.eye:hover{color:var(--ink);background:var(--soft)}.eye:focus-visible{outline:2px solid var(--ink)}
+.eye .off{display:none}.eye[aria-pressed="true"] .on{display:none}.eye[aria-pressed="true"] .off{display:block}
 /* loading screen while logging in / sending – SN mark that moves, a running bar, steps, then a tick */
 .busy{position:fixed;inset:0;z-index:50;display:none;place-items:center;background:rgba(23,24,26,.38);backdrop-filter:blur(3px);opacity:0;transition:opacity .18s}
 .busy.show{display:grid}.busy.in{opacity:1}
@@ -174,6 +179,11 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const FUN={fl:["Finding your keys…","Turning the key…","Wiping our feet on the doormat…","Opening the door…"],
   fs:["Folding the paper plane…","Checking the wind…","Counting the zeros in the loan amount…","Landing at the SN office…","Waking up your SN contact…"]};
 let quipT=null;
+/* password field with a show / hide button */
+const EYE='<svg class="on" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><svg class="off" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 3l18 18M10.6 5.1A10.7 10.7 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.6 6.6A17 17 0 0 0 2 12s3.5 7 10 7a10 10 0 0 0 4.4-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>';
+const pwBox=(id,ac)=>`<div class="pwrap"><input id="${id}" type="password" autocomplete="${ac}"><button type="button" class="eye" data-eye="${id}" aria-label="Show password" aria-pressed="false">${EYE}</button></div>`;
+document.addEventListener("click",e=>{const b=e.target.closest("[data-eye]");if(!b)return;const i=$(b.dataset.eye),show=i.type==="password";i.type=show?"text":"password";
+  b.setAttribute("aria-pressed",String(show));b.setAttribute("aria-label",show?"Hide password":"Show password");i.focus()});
 function busy(t,sub,steps,fun){const b=$("busy");$("busyT").textContent=t;$("busyS").textContent=sub||"";b.classList.remove("done","fl","fs");clearInterval(quipT);$("busyQ").textContent="";
   if(fun){b.classList.add(fun);let k=0;const q=FUN[fun];$("busyQ").textContent=q[0];quipT=setInterval(()=>{k=(k+1)%q.length;$("busyQ").textContent=q[k]},1300)}
   $("busyL").innerHTML=(steps||[]).map((x,i)=>`<li class="${i?"":"now"}"><i></i>${esc(x)}</li>`).join("");
@@ -193,7 +203,7 @@ function showLogin(msg){$("me").innerHTML="";
   app.innerHTML=`<div class="login"><h1>Partner login</h1><p class="lede">Log in with the login ID (SNCC…) and password your SN contact gave you.</p>
   <form class="card" id="lf"><div class="err ${msg?"show":""}" id="err">${esc(msg||"")}</div>
   <label for="cid">Login ID</label><input id="cid" name="sncc-id" autocomplete="off" placeholder="e.g. SNCC24" autocapitalize="characters">
-  <label for="pw">Password</label><input id="pw" type="password" autocomplete="current-password">
+  <label for="pw">Password</label>${pwBox("pw","current-password")}
   <button class="btn full" id="go" style="margin-top:16px">Log in</button>
   <p class="sub" style="margin:12px 0 0">No login yet or forgot the password? Call your SN contact.</p></form></div>`;
   $("lf").onsubmit=async e=>{e.preventDefault();const b=$("go");b.disabled=true;b.textContent="Logging in…";$("err").classList.remove("show");busy("Logging you in","Secure partner login",["Checking your login ID and password","Opening your account","Loading your customers"],"fl");
@@ -228,7 +238,7 @@ function draw(){const L=D.leads,cnt=f=>L.filter(f).length;
   <div class="tabs"><button class="${tab==="list"?"on":""}" data-t="list">My customers · ${L.length}</button><button class="${tab==="new"?"on":""}" data-t="new">+ Send a customer</button></div>`;
   if(tab==="new")h+=formHtml();
   else if(tab==="pw")h+=`<form class="card" id="pf"><h2>Change password</h2><div class="err" id="err"></div><div class="ok" id="ok"></div>
-    <label for="op">Current password</label><input id="op" type="password" autocomplete="current-password"><label for="np">New password (at least 6 characters)</label><input id="np" type="password" autocomplete="new-password">
+    <label for="op">Current password</label>${pwBox("op","current-password")}<label for="np">New password (at least 6 characters)</label>${pwBox("np","new-password")}
     <button class="btn" style="margin-top:14px" id="pgo">Save password</button></form>`;
   else h+=L.length?L.map(leadHtml).join(""):`<div class="card empty">No customers yet.<br><br><button class="btn" data-t="new">Send your first customer</button></div>`;
   app.innerHTML=h;
