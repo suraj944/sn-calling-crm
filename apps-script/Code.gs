@@ -196,10 +196,10 @@ const CP_STAGES = ["To call", "Follow-up", "Interested", "Approval pending", "Ap
 // mobile numbers of CPs that Admin / CEO approved – a contract can be signed only with these
 function cpApprovedPhones_() { return memo_("cpOk", () => { const s = new Set(); try { cpAll_().forEach(x => { if (x.r[CPX_["Stage"]] === "Approved") { const k = phoneKey_(x.r[CPX_["Phone"]]); if (k.length === 10) s.add(k); } }); } catch (e) {} return s; }); }
 const cpApprover_ = me => !!me && (me.role === "Admin" || /^ceo$/i.test(String(me.role || "")));
-// 11.48: only the CEO (Deepak sir) approves or rejects a CP – Admin still sees the terms (Suraj, 8 Dec)
-const cpDecider_ = me => !!me && /^ceo$/i.test(String(me.role || ""));
-// approved by someone who is CEO (only those CPs get a partner login)
-function cpCeoOk_(r) { const by = norm_(r[CPX_["Approved by"]]); return r[CPX_["Stage"]] === "Approved" && !!by && emps_().some(e => /^ceo$/i.test(e.role) && norm_(e.name) === by); }
+// 11.49: only Admin approves or rejects a CP – the CEO still sees the terms (Suraj, 8 Dec "approved by admin only")
+const cpDecider_ = me => !!me && me.role === "Admin";
+// an approved CP can get a partner login
+function cpCeoOk_(r) { return r[CPX_["Stage"]] === "Approved"; }
 function cpSheet_() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   let sh = ss.getSheetByName("CP Calling");
@@ -304,7 +304,7 @@ function saveCp_(me, op, k, force) {
   const r = x.r.slice(), mine = String(r[CPX_["SM ID"]]).trim() === me.id;
   const set = (h, v) => { r[CPX_[h]] = v; };
   if (op === "decide") {
-    if (!cpDecider_(me)) throw new Error("Only the CEO (Deepak sir) can approve or reject a CP");
+    if (!cpDecider_(me)) throw new Error("Only Admin can approve or reject a CP");
     const ok = !!k.ok, pay = ok ? pct(k.payout, "Approved payout") : "";
     if (ok && !pay) throw new Error("Enter the payout % you agree to");
     set("Approval", ok ? "Approved" : "Rejected"); set("Stage", ok ? "Approved" : "Rejected"); set("Payout approved %", pay);
@@ -543,7 +543,7 @@ function loadAll_(me) {
     transferTo: transferTargets_(me, emps).map(x => [x.id, x.name, x.role]), xferAll: true,   // 11.32: everyone can transfer the cases they handle · 11.31: Team Lead any case
     handTo: handTargets_(me, emps).map(x => [x.id, x.name, x.role]),
     connectors: connectorsFor_(me, emps),
-    cpCalls: cpFor_(me, emps), cpOn: true, hiddenRoles: hiddenRoles_(), cpOkPhones: [...cpApprovedPhones_()], cpMaster: perms_(me).has("import") || hasDesk_(me) ? cpMaster_() : [], dataCp: true, cpApprover: cpApprover_(me), cpDecider: cpDecider_(me), cpCeoNames: emps.filter(e => /^ceo$/i.test(e.role)).map(e => e.name),   // 11.41: CP calling + approval (Admin / CEO)
+    cpCalls: cpFor_(me, emps), cpOn: true, hiddenRoles: hiddenRoles_(), cpOkPhones: [...cpApprovedPhones_()], cpMaster: perms_(me).has("import") || hasDesk_(me) ? cpMaster_() : [], dataCp: true, cpApprover: cpApprover_(me), cpDecider: cpDecider_(me),   // 11.41: CP calling + approval (Admin / CEO)
     cpData: true, cpPortal: true, pls: me.role === "Admin" || /^ceo$/i.test(String(me.role || "")) ? plRows_() : null,   // 11.47
     pagePerms: true,
     leadForm: true, cpLead: true, meetLoc: true, keepLead: true, fwNoShared: true, phoneEdit: true, cpShared: true, pinView: true, sharedLoan: true, stageNew: true, cpFirm: true, cpFirms: cpFirms_(), removeReq: canAskRemove_(me) || me.role === "Admin", removeReqs: removeReqsFor_(me), payReg: payoutReg_(me), payEdit: true, connInt: true, smSee: true, connVisit: true, connRem: true, mis: misData_(me), misEdit: canMis_(me),   // 11.29 · 11.30 payEdit ·   // 11.28: Team Lead asks Admin to remove a case · 11.27: CP firm drop-down from the "CP List" tab · 11.26: CP name (firm) + CP person name · 11.25: new case at its step; field SM leads = Own field work · 11.24: Lead Shared by sees their cases · 11.23: Admin sees PINs · 11.21: CP details when Lead Shared by = CP · 11.20: add a missing customer number in the case window · 11.19: no "Lead Shared by" for SM - Field work · 11.18: whoever fills the lead form can keep it until documents come · 11.17: Location in field work, CP in the lead form · 11.16: "SM - Field work" role and the "Fill the lead form" permission                                  // Admin can switch each tab on / off, incl. a person's own page tabs (11.15+)                                     // this server knows "CP data" contacts (11.13+)
@@ -1603,7 +1603,6 @@ function cpPortalAdmin_(me, id, op, pw) {
   const sh = cpSheet_(), c = CPX_["Portal login"] + 1;
   if (op === "off") { sh.getRange(x.row, c, 1, 2).setValues([["No", ""]]); cpLogoutAll_(x.r[CPX_["CP ID"]]); audit_(me.name, me, "CP portal login stopped for " + id); return { saved: true }; }
   if (x.r[CPX_["Stage"]] !== "Approved") throw new Error("Give a login only to an Approved CP – approve " + id + " first");
-  if (!cpCeoOk_(x.r)) throw new Error("Only a CP approved by the CEO (Deepak sir) gets a login – " + id + " was approved by " + (x.r[CPX_["Approved by"]] || "someone else") + ". Ask Deepak sir to approve it in CP calling.");
   pw = String(pw || "").trim();
   if (pw.length < 6) throw new Error("Password should have at least 6 characters");
   sh.getRange(x.row, c, 1, 2).setNumberFormat("@").setValues([["Yes", pw]]);   // 11.48: the password stays visible for Admin (like employee PINs)
