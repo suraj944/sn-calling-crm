@@ -2509,11 +2509,13 @@ async function dcpDownload(){try{const R=dcpRows();if(!R.length)return toast("No
   XLSX.utils.book_append_sheet(wb,sheetFrom([["CP","Firm","CP mobile","Brought by","Lists","Contacts","Assigned","Called","Connected","Interested","Cases","Disbursed","Disbursed amount (₹)","Interest %"],...R.map(r=>[r.name,r.firm,r.phone,r.by,r.batches,r.n,r.asg,r.called,r.conn,r.int,r.cases,r.disb,Math.round(r.amt),pctOf(r.int,r.called)]),[],[per]]),"By CP");
   XLSX.utils.book_append_sheet(wb,sheetFrom([["CP","Brought by","List","Contact ID","Customer","Mobile","City","With","Status","Calls","Last remark","Case","Case status","Disbursed amount (₹)"],...R.flatMap(r=>r.leads.map(l=>{const c=caseOf(l.id);return [r.name,l.broughtBy,l.batch,l.id,l.name,l.phone,l.city,l.assignedTo?empName(l.assignedTo):"Not assigned",statusLabel(l),l.logs.length,lastOf(l)?.remark||"",c?c.code:"",c?c.Status:"",c&&stType(c.Status)==="disb"?Math.round(dAmt(c)):""]}))]),"All contacts");
   const f=`SNFS CP data report ${ymd(Date.now())}.xlsx`;XLSX.writeFile(wb,f);toast("Downloaded "+f)}catch(e){toast("Download failed: "+e.message)}}
+const fsmCaseTabs=me=>[["fu","pInt"],["rej","pInt"],["cases","pLoan"],["closed","pLoan"]].filter(x=>pageOk(x[1])).map(x=>x[0]);
 function fsmBar(me,on){
   const pool=fsmPool(me);
   const fu=pool.filter(c=>caseStage(c)==="fu"),ln=pool.filter(atLoan),cl=pool.filter(c=>caseStage(c)==="closed"&&inRange(c.leadD||c.at));
   const t=[["fw","Meetings · "+meetingsInView().length,"pMeet"],["fu","My follow-up leads · "+fu.length+(fu.some(caseNew)?" 🔔":""),"pInt"],["rej","Rejected · "+fsmRej(me).length,"pInt"],["cases","Login · Sanction · Disbursal · "+ln.length+(ln.some(caseNew)?" 🔔":""),"pLoan"],["closed","Closed · "+cl.length,"pLoan"]].filter(x=>pageOk(x[2]));
-  if(S.cpOn)return "";   // 5 Dec: field SM's own leads are in the Lead Cases tab – My meetings shows only meetings
+  if(S.cpOn){if(on==="fw")return "";const t2=t.filter(x=>x[0]!=="fw");   /* 8 Dec: field SM's cases (SM = him or Shared by him) in their own "My lead cases" tab, not under My meetings */
+    return t2.length?`<div class="tabs" style="margin-bottom:12px">${t2.map(([k,l])=>`<button class="tab ${on===k?"on":""}" data-fsm="${k}">${l}</button>`).join("")}</div>`:""}
   return t.length>1?`<div class="tabs" style="margin-bottom:12px">${t.map(([k,l])=>`<button class="tab ${on===k?"on":""}" data-fsm="${k}">${l}</button>`).join("")}</div>`:""}
 function bindFsm(){document.querySelectorAll("[data-fsm]").forEach(b=>b.onclick=()=>{const k=b.dataset.fsm;if(k==="fw")view.etab="meet";else{view.etab="leads";view.ctab=k}render()})}
 const canLeadForm=()=>can("cases")||(!!S.leadForm&&can("leadForm"));
@@ -2525,12 +2527,12 @@ const cpTabOk=e=>!!S.cpOn&&!!e&&e.role!=="Admin";   // 11.44: SM – Field work 
 const etabList=()=>(ME&&view.who===ME.id?[["leads",S.cpOn&&cpTabOk(emp(view.who))?"📞 Customer calling":pageOk("pList")||pageOk("pDay")||pageOk("pCalls")?"My calls":"📋 My leads"],["cp","🤝 CP calling"],["meet","My meetings"],...(S.cpOn?[]:[["conn","🤝 My connectors"]])]:[["leads",S.cpOn&&cpTabOk(emp(view.who))?"📞 Customer calling":"Calls"],["cp","🤝 CP calling"],["meet","Meetings"],...(S.cpOn?[]:[["conn","🤝 Connectors"]])]).filter(([k])=>(k!=="cp"||cpTabOk(emp(view.who)))&&(k!=="meet"||!S.cpOn||isFieldSM(emp(view.who)))&&   /* meetings only for SM – Field work (Suraj, 5 Dec) */(k!=="meet"||pageKind(emp(view.who))==="both")&&(k!=="conn"||(S.connSrv&&!isFieldSM(emp(view.who))))   // SM - Field work: connectors are part of field work
   &&(k==="cp"||(k==="leads"?Object.values(CTAB_PERM).some(pageOk):pageOk(k==="meet"?"pMeet":"pConn"))));
 const noTabsMsg=()=>`<div class="card empty" style="margin-top:10px">🔒 Admin has not switched on any tabs for you yet. Ask Admin to give you access in <b>Employees → Permissions</b>.</div>`;
-const etabs=()=>showEtabs()?isFsmOwn(emp(view.who))?`<div class="tabs"><button class="tab ${view.etab!=="cp"?"on":""}" data-etab="meet">My meetings</button>${cpTabOk(emp(view.who))?`<button class="tab ${view.etab==="cp"?"on":""}" data-etab="cp">🤝 My CPs</button>`:""}</div>`:`<div class="tabs">${etabList().map(([k,l])=>`<button class="tab ${(view.etab||"leads")===k?"on":""}" data-etab="${k}">${l}</button>`).join("")}</div>`:"";
+const etabs=()=>showEtabs()?isFsmOwn(emp(view.who))?`<div class="tabs"><button class="tab ${view.etab!=="cp"&&view.etab!=="leads"?"on":""}" data-etab="meet">My meetings</button>${S.cpOn&&fsmCaseTabs(emp(view.who)).length?`<button class="tab ${view.etab==="leads"?"on":""}" data-etab="leads">📋 My lead cases · ${fsmPool(emp(view.who)).filter(c=>caseStage(c)!=="closed").length}</button>`:""}${cpTabOk(emp(view.who))?`<button class="tab ${view.etab==="cp"?"on":""}" data-etab="cp">🤝 My CPs</button>`:""}</div>`:`<div class="tabs">${etabList().map(([k,l])=>`<button class="tab ${(view.etab||"leads")===k?"on":""}" data-etab="${k}">${l}</button>`).join("")}</div>`:"";
 function bindEtabs(){document.querySelectorAll("[data-etab]").forEach(b=>b.onclick=()=>{view.etab=b.dataset.etab;render()});
   document.querySelectorAll("[data-sdr]").forEach(c=>{const go=()=>eodDrill(+c.dataset.sdr);c.onclick=go;c.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();go()}}})}
 function renderEmp(){
   const me=emp(view.who);if(!me){view.who="admin";return render()}
-  if(isFsmOwn(me)&&(!view.etab||(S.cpOn&&view.etab!=="cp")))view.etab="meet";   // field SM lands on field work (no lead sub-tabs any more)
+  if(isFsmOwn(me)&&(!view.etab||(S.cpOn&&view.etab!=="cp"&&view.etab!=="leads")))view.etab="meet";   // field SM lands on field work (no lead sub-tabs any more)
   if(ME&&pageKind(me)==="field"&&!pageOk("pMeet")){setApp(`<div style="font-size:20px;font-weight:700">${esc(me.name)}</div>`+noTabsMsg());return}
   if(ME&&pageKind(me)==="field"){view.etab="meet";
     $("#app").innerHTML=(view.who!==ME.id?`<div style="margin-bottom:14px"><div class="mute small">Meetings of</div><div style="font-size:20px;font-weight:700">${esc(me.name)}</div></div>`:`<div style="margin-bottom:14px"><div class="mute small">Good day,</div><div style="font-size:20px;font-weight:700">${esc(me.name)} – my meetings</div></div>`)+aMeetings();
@@ -2550,14 +2552,15 @@ function renderEmp(){
   const oc=k=>calls.filter(g=>g.outcome===k).length;
   const ctOk=Object.keys(CTAB_PERM).filter(k=>pageOk(CTAB_PERM[k]));
   let ctab=ctOk.includes(view.ctab||(own?"today":"leads"))?(view.ctab||(own?"today":"leads")):(ctOk[0]||"none");
-  if(view.ctab==="rej"&&isFsmOwn(me)&&ctOk.includes("fu"))ctab="rej";   // SM - Field work: Rejected sub-tab
+  if(view.ctab==="rej"&&isFsmOwn(me)&&ctOk.includes("fu"))ctab="rej";
+  if(S.cpOn&&isFsmOwn(me)&&!["fu","rej","cases","closed"].includes(ctab))ctab=fsmCaseTabs(me)[0]||ctab;   // field SM: My lead cases opens on follow-up   // SM - Field work: Rejected sub-tab
   const t0=sod(Date.now()),cbAll=mine.filter(l=>l.status==="cb"&&l.followUp&&l.followUp<t0+DAY).sort((a,b)=>a.followUp-b.followUp);
   const myLeadsP=leadsIn(mine),myLeads=mine.filter(isLeadC);
   /* Leads tab follows the date chosen above (by lead date) */
   // Team Leads: Mine (filled by me or with me) · My team (filled by a team member, by ID or SM Name) · All · one member
   const isMine0=c=>sharedByMe(c,me)||c["Telecaller ID"]===me.id||(me.role==="Team Lead"&&c.tlId===me.id)||(isFieldSM(me)&&!String(c["Telecaller ID"]||"").trim()&&normName(c["SM Name"])===normName(me.name));
   /* Team Lead's My follow-up = her own cases only (SM = her). A case of another SM that she only handles shows in My Team Lead Cases (Suraj, 7 Dec) */
-  const isMine2=c=>{if(me.role!=="Team Lead")return isMine0(c);const sm=String(c["SM Name"]||"").trim();return sm?normName(sm)===normName(me.name):isMine0(c)};
+  const isMine2=c=>{if(me.role!=="Team Lead")return isMine0(c);const sm=String(c["SM Name"]||"").trim();return sm?(normName(sm)===normName(me.name)||normName(c["Lead Shared by"])===normName(me.name)):isMine0(c)};   /* 8 Dec: + cases she shared (Shared by = her) */
   const tMates=me.role==="Team Lead"?(S.allEmps||[]).filter(e=>e.active!==false&&e.id!==me.id&&teamOf(e)===me.id).sort((a,b)=>a.name.localeCompare(b.name)):[];
   const mateOf=c=>tMates.find(e=>c["Telecaller ID"]===e.id||normName(c["SM Name"])===normName(e.name));
   const intF=tMates.length?(view.intF&&view.intF!=="mine"?view.intF:"all"):"mine",inP=c=>inRange(c.leadD||c.at),byDate=(a,b)=>(b.leadD||b.at||0)-(a.leadD||a.at||0);
@@ -2565,7 +2568,7 @@ function renderEmp(){
   const filledByMe=c=>c["Telecaller ID"]===me.id||(!String(c["Telecaller ID"]||"").trim()&&normName(c["SM Name"])===normName(me.name)),sentToMe=c=>c.tlId===me.id&&!filledByMe(c);
   /* a Team Lead set to "Own only" sees just the cases she filled herself in My calls (Suraj, 25 Nov) */
   const ownOnly=me.role==="Team Lead"&&scopeOf(ME&&me.id===ME.id&&Array.isArray(ME.perms)?new Set(ME.perms):permsOf(me))==="own";
-  const intPool={mine:CASES().filter(c=>ownOnly?filledByMe(c):isMine2(c)),filled:CASES().filter(filledByMe),sent:ownOnly?[]:CASES().filter(sentToMe),team:tMates.length&&!ownOnly?CASES().filter(c=>!!mateOf(c)):[]};
+  const intPool={mine:CASES().filter(c=>ownOnly?(filledByMe(c)||(me.role==="Team Lead"&&normName(c["Lead Shared by"])===normName(me.name))):isMine2(c)),filled:CASES().filter(filledByMe),sent:ownOnly?[]:CASES().filter(sentToMe),team:tMates.length&&!ownOnly?CASES().filter(c=>!!mateOf(c)):[]};
   intPool.all=CASES().filter(c=>filledByMe(c)||sharedByMe(c,me)||(!ownOnly&&(sentToMe(c)||!!mateOf(c))));
   tMates.forEach(e=>{intPool[e.id]=intPool.team.filter(c=>mateOf(c)===e)});
   const intLoan=(intPool[intF]||intPool.mine).filter(c=>atLoan(c)&&inRange(c.leadD||c.at)).sort((a,b)=>(b.leadD||b.at||0)-(a.leadD||a.at||0));
