@@ -190,7 +190,7 @@ function act_(me, b) {
    approval itself are done only by Admin or the CEO. One row per CP in the "CP Calling" tab. */
 const CP_HDR = ["CP ID", "Created", "SM ID", "SM Name", "CP Name", "Firm", "Phone", "Area", "CP Type", "Stage", "Next follow-up", "Last remark", "Last called", "Calls",
   "Files per month", "Payout asked %", "Payout approved %", "Approval", "Approved by", "Approved at", "Approval note", "History", "Last updated", "Updated by", "Contract signed", "Contract date",
-  "Meeting Type", "Current Payout", "Payout from", "Business per month", "Portal login", "Portal password", "Portal last login"];   // 11.47: AE–AG CP portal (the password is kept only as a hash)   // 11.44: AD (Connectors moved into CP calling)   // 11.43: AA–AC (Suraj, 5 Dec) – "Payout asked %" is the expected payout
+  "Meeting Type", "Current Payout", "Payout from", "Business per month", "Portal login", "Portal password", "Portal last login"];   // 11.47: AE–AG CP portal · 11.48: the password is visible to Admin   // 11.44: AD (Connectors moved into CP calling)   // 11.43: AA–AC (Suraj, 5 Dec) – "Payout asked %" is the expected payout
 const CPX_ = Object.fromEntries(CP_HDR.map((h, i) => [h, i]));
 const CP_STAGES = ["To call", "Follow-up", "Interested", "Approval pending", "Approved", "Rejected", "Not interested"];
 // mobile numbers of CPs that Admin / CEO approved – a contract can be signed only with these
@@ -218,7 +218,8 @@ function cpCanSee_(me, r, emps) {
 // the payout SN agreed and the approval note stay with Admin / CEO
 function cpFor_(me, emps) {
   try { const ap = cpApprover_(me);
-    return cpAll_().filter(x => cpCanSee_(me, x.r, emps)).map(x => { const r = x.r.slice(); r[CPX_["Portal password"]] = ""; if (!ap) { r[CPX_["Payout approved %"]] = ""; r[CPX_["Approval note"]] = ""; } return r; });
+    return cpAll_().filter(x => cpCanSee_(me, x.r, emps)).map(x => { const r = x.r.slice(); if (!ap) r[CPX_["Portal password"]] = "";   // 11.48: only Admin / CEO see a CP's password
+    if (!ap) { r[CPX_["Payout approved %"]] = ""; r[CPX_["Approval note"]] = ""; } return r; });
   } catch (e) { return []; }
 }
 // a CP-data contact said Interested on a Calling List call → their row in CP calling (new, or the one with the same mobile)
@@ -1557,7 +1558,7 @@ function enquiry_(b) {
 /* ---------------- 11.47: CP portal (Suraj, 8 Dec) ----------------
    Admin gives an Approved CP a login (CP ID + password) from CP calling. The CP logs in on partner/,
    sends customers (mobile, typology, agreement value, loan amount, remark) and sees how each one is going.
-   Each customer is one row in the "Partner Leads" tab. Admin assigns it to a Team Lead: that makes a Lead Case
+   Each customer is one row in the "Partner Leads" tab. 11.48: the password is kept as plain text so Admin can see it (Suraj, 8 Dec). Admin assigns it to a Team Lead: that makes a Lead Case
    (SM and "Lead Shared by" = the CP's SM, so Mayur / Surojit see it too) and links the two by the case code.
    CP tokens start with "c:" – they can never open the CRM. */
 const PL_HDR = ["Lead ID", "Received", "CP ID", "CP Name", "CP Firm", "SM Name", "Customer Name", "Customer Contact",
@@ -1599,7 +1600,7 @@ function cpPortalAdmin_(me, id, op, pw) {
   if (x.r[CPX_["Stage"]] !== "Approved") throw new Error("Give a login only to an Approved CP – approve " + id + " first");
   pw = String(pw || "").trim();
   if (pw.length < 6) throw new Error("Password should have at least 6 characters");
-  sh.getRange(x.row, c, 1, 2).setValues([["Yes", cpHash_(x.r[CPX_["CP ID"]], pw)]]);
+  sh.getRange(x.row, c, 1, 2).setNumberFormat("@").setValues([["Yes", pw]]);   // 11.48: the password stays visible for Admin (like employee PINs)
   cpLogoutAll_(x.r[CPX_["CP ID"]]);
   audit_(me.name, me, "CP portal login given / reset for " + id);
   return { saved: true };
@@ -1613,7 +1614,8 @@ function cpLogin_(id, pw) {
   const cache = CacheService.getScriptCache(), fk = "cpfail:" + id, fails = Number(cache.get(fk) || 0);
   if (fails >= MAX_FAILS) throw new Error("Too many wrong attempts. Try again in " + LOCK_MIN + " minutes.");
   const x = cpById_(id);
-  const ok = !!x && x.r[CPX_["Portal login"]] === "Yes" && x.r[CPX_["Stage"]] === "Approved" && String(x.r[CPX_["Portal password"]]).trim() === cpHash_(id, pw);
+  const saved = x ? String(x.r[CPX_["Portal password"]]).trim() : "";
+  const ok = !!x && x.r[CPX_["Portal login"]] === "Yes" && x.r[CPX_["Stage"]] === "Approved" && !!saved && (saved === pw || saved === cpHash_(id, pw));   // 11.48: plain password (older logins: hash)
   if (!ok) { cache.put(fk, String(fails + 1), LOCK_MIN * 60); throw new Error("Wrong CP ID or password"); }
   cache.remove(fk);
   cpSheet_().getRange(x.row, CPX_["Portal last login"] + 1).setValue(now_());
@@ -1635,9 +1637,10 @@ function cpAct_(x, b) {
   const cp = cpPub_(x), op = String(b.op || "load");
   if (op === "logout") { PropertiesService.getScriptProperties().deleteProperty("c:" + b.token); return {}; }
   if (op === "pw") {
-    if (cpHash_(cp.id, String(b.old || "").trim()) !== String(x.r[CPX_["Portal password"]]).trim()) throw new Error("Your current password is wrong");
+    const was = String(x.r[CPX_["Portal password"]]).trim(), old = String(b.old || "").trim();
+    if (!(old && (old === was || cpHash_(cp.id, old) === was))) throw new Error("Your current password is wrong");
     const n = String(b.pw || "").trim(); if (n.length < 6) throw new Error("New password should have at least 6 characters");
-    cpSheet_().getRange(x.row, CPX_["Portal password"] + 1).setValue(cpHash_(cp.id, n)); return { saved: true };
+    cpSheet_().getRange(x.row, CPX_["Portal password"] + 1).setNumberFormat("@").setValue(n); return { saved: true };
   }
   if (op === "lead") return partnerLead_(cp, b);
   const cases = caseRows_(), pub = c => c && { status: c.status, with: c.with, bank: c.bank, login: c.login, sanc: c.sanc, sancAmt: c.sancAmt, disb: c.disb, disbAmt: c.disbAmt, next: c.next, upd: c.upd, remarks: c.remarks };
