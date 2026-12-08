@@ -534,9 +534,11 @@ ol.tl{list-style:none;margin:6px 0 0;padding:0 0 0 14px;border-left:2px solid va
 #modal.aeview .aeseg button:disabled{cursor:default}#modal.aeview .aeseg button:disabled:not(.on){color:#a0a6b4}#modal.aeview #aeFill{display:none}
 .aecard{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px;background:#f7f8fc}
 @keyframes mshake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}#modal.mshake{animation:mshake .25s ease 2}@media(prefers-reduced-motion:reduce){#modal.mshake{animation:none}}
-/* page size (Suraj, 8 Dec): desktop shows the page at 85% by default so more fits on screen; Aa button changes it */
-@media(min-width:900px){html{zoom:var(--pz,.85)}.modal,.pmw{max-height:calc(92vh / var(--pz,.85))}.prbox{max-height:calc(100vh / var(--pz,.85) - 120px)}}@media(max-width:899px){.pzbtn{display:none}}
+/* page size (Suraj, 8 Dec): desktop shows the page at 75% (Small) by default so more fits on screen; fixed for everyone */
+@media(min-width:900px){html{zoom:var(--pz,.75)}.modal,.pmw{max-height:calc(92vh / var(--pz,.75))}.prbox{max-height:calc(100vh / var(--pz,.75) - 120px)}}
 .missum2{display:grid;grid-template-columns:1fr 1fr;gap:0 18px}.missum2 table{width:100%}.missum td{padding:6px 10px}@media(max-width:1100px){.missum2{grid-template-columns:1fr}}
+/* Disbursal table compact by default (Suraj, 8 Dec) */
+.mistab{font-size:13px;line-height:1.3}.mistab th{padding:7px 9px;font-size:11px}.mistab td{padding:6px 9px}.mistab .small{font-size:11.5px}.mistab .pill{padding:2px 7px;font-size:11px}.mistab .btn.sm{padding:3px 9px;font-size:12px}
 .missum tr.msk{cursor:pointer}.missum tr.msk:hover td{background:#f5f8ff}.missum tr.msk.on td{background:#eef3ff}
 </style>
 </head>
@@ -565,11 +567,7 @@ ol.tl{list-style:none;margin:6px 0 0;padding:0 0 0 14px;border-left:2px solid va
  <div class="cfm-f"><button class="btn" id="cfmNo">Cancel</button><button class="btn pri" id="cfmYes">Yes</button></div></div></div>
 
 <script>
-/* page size: 3 steps, saved on this computer */
-const PZ=[[.75,"Small"],[.85,"Medium"],[1,"Large"]];
-function pzGet(){let v=.85;try{const x=+localStorage.getItem("snPZ");if(PZ.some(a=>a[0]===x))v=x}catch(e){}return v}
-function pzSet(v){try{localStorage.setItem("snPZ",String(v))}catch(e){}document.documentElement.style.setProperty("--pz",v)}
-pzSet(pzGet());
+/* page size: desktop always shows the page at 75% (Small) so more fits on screen – fixed, no button (Suraj, 8 Dec) */
 /* zoom factor of the page, to place popups and tooltips correctly */
 const ZF=()=>innerWidth>=900?(parseFloat(getComputedStyle(document.documentElement).zoom)||1):1;
 
@@ -924,10 +922,9 @@ function setSync(){
   $("#refresh").style.display=MODE==="login"?"none":"";$("#menuBtn").style.display=MODE==="login"?"none":"";
   $("#whoBox").style.display=(MODE==="login"||MODE==="loading"||!isLead()||!canViewAs())?"none":"";
   $("#userBox").innerHTML=ME&&MODE!=="login"?`<div class="userchip"><div class="av">${initials(ME.name)}</div><div><b>${esc(ME.name)}</b><div class="small mute">${esc(ME.role)}</div></div></div>
-    <button class="btn sm pzbtn" id="pzBtn" title="Page size – click to change (Small / Medium / Large)">Aa ${PZ.find(a=>a[0]===pzGet())[1]}</button><button class="btn sm" id="chPin">🔑 PIN</button><button class="btn sm" id="logout">Log out</button>`:"";
+    <button class="btn sm" id="chPin">🔑 PIN</button><button class="btn sm" id="logout">Log out</button>`:"";
   if($("#logout"))$("#logout").onclick=async()=>{await Script.logout();view={...view,who:"admin",tab:"today",ctab:"",sel:new Set()};showLogin()};
   if($("#chPin"))$("#chPin").onclick=openChangePin;
-  if($("#pzBtn"))$("#pzBtn").onclick=()=>{const v=pzGet(),i=PZ.findIndex(a=>a[0]===v),n=PZ[(i+1)%PZ.length];pzSet(n[0]);$("#pzBtn").textContent="Aa "+n[1]};
 }
 $("#refresh").onclick=()=>{if(!BUSY&&MODE!=="login")reload()};
 setInterval(()=>{const a=document.activeElement,typing=a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&a.type!=="search";
@@ -954,7 +951,8 @@ function showLogin(err){
 
 /* ================= RENDER ================= */
 function renderWho(){
-  $("#who").innerHTML=`<option value="admin">${ME?"Team overview":"Admin / Manager"}</option>`+S.employees.map(e=>`<option value="${esc(e.id)}">${esc(e.name)}${ME&&e.id===ME.id?" (me)":""} – ${esc(e.role)}</option>`).join("");
+  /* Viewing as: only Team overview + me (Suraj, 8 Dec). Someone opened through "View list" is added for that time only */
+  $("#who").innerHTML=`<option value="admin">${ME?"Team overview":"Admin / Manager"}</option>`+S.employees.filter(e=>!ME||e.id===ME.id||e.id===view.who).map(e=>`<option value="${esc(e.id)}">${esc(e.name)}${ME&&e.id===ME.id?" (me)":""} – ${esc(e.role)}</option>`).join("");
   if(view.who!=="admin"&&!emp(view.who))view.who="admin";
   if(!canViewAs()&&ME&&view.who!=="admin"&&view.who!==ME.id)view.who="admin";   // only Admin may open other people's pages
   $("#who").value=view.who;
@@ -2780,14 +2778,14 @@ const misNA=v=>!v||/^(na|n\/a|-|0)$/i.test(String(v).trim());
 /* 8 Dec: the MIS summary (same lines as the Excel Summary sheet) – follows the months / SM / DSA / bank filters, not the payment chips. Each line is clickable: the table below shows those cases */
 const MIS_SUM=[["tot","Total cases","every case in these months – lead to disbursal"],["dis","Disbursed cases","loan given by the bank"],["net","of which Net","SN earns on the amount disbursed",1],["gross","of which Gross","SN earns on the full sanction amount",1],
  ["disb","Total disbursed","loan amount the banks gave"],["rev","SN Revenue","SN's earning, before GST and TDS"],["due","Payout due (with GST, after TDS)","what should come to SN's account"],["rcv","Received","money that has come"],
- ["toR","Still to receive","money still to come"],["cfee","Connector fees","to pay the connectors"],["netrev","Net revenue (after connector)","what SN keeps"],["pend","Pending disbursal (Net cases)","sanction still to be disbursed"],
- ["prev","Pending revenue (Net cases)","SN will earn this when the rest is disbursed"],["mism","Payout Type does not match","money received does not match the Net / Gross chosen"]];
+ ["toR","Still to receive","money still to come"],["gstp","GST pending","18% GST still to come – Payment Status is GST Pending"],["prev","Pending revenue (Net cases)","SN will earn this when the rest is disbursed"],["cfee","Connector fees","to pay the connectors"],["netrev","Net revenue (after connector)","what SN keeps"],
+ ["mism","Payout Type does not match","money received does not match the Net / Gross chosen"]];
 function misSets(L2,L4){const isG=o=>/^gross/i.test(o.pt||""),net=L4.filter(o=>!isG(o)),due=o=>o.exp!=null?o.exp:o.rev;
   const act=o=>{if(o.src==="crm"||o.src==="pr"||!(o.rcv>0))return 0;const fee=isG(o)?o.fg:o.fn;if(!fee)return 0;return o.rcv/(1+(o.gst&&!/gst/i.test(o.pst||"")?.18:0)-(o.tds?.02:0))};
   const mism=L4.filter(o=>{const a=act(o);if(!a)return false;const fee=isG(o)?o.fg:o.fn,t=Math.max(100,a*.02),mg=Math.abs(a-fee*(o.sanc||0))<=t,mn=Math.abs(a-fee*(o.disb||0))<=t;if(mg===mn)return false;return (mg?"g":"n")!==(isG(o)?"g":"n")});
   const S={tot:{L:L2},dis:{L:L4},net:{L:net},gross:{L:L4.filter(isG)},disb:{L:L4.filter(o=>o.disb>0),v:o=>o.disb},rev:{L:L4.filter(o=>o.rev>0),v:o=>o.rev},due:{L:L4.filter(o=>due(o)>0),v:due},
    rcv:{L:L4.filter(o=>o.rcv>0),v:o=>o.rcv},toR:{L:L4.filter(o=>o.toR>1),v:o=>o.toR},cfee:{L:L4.filter(o=>o.cfee>0),v:o=>o.cfee},netrev:{L:L4.filter(o=>o.net>0),v:o=>o.net},
-   pend:{L:net.filter(o=>o.pend>0),v:o=>o.pend},prev:{L:net.filter(o=>o.prev>0),v:o=>o.prev},mism:{L:mism}};
+   gstp:{L:L4.filter(o=>o.pay==="gst"),v:o=>Math.round((o.rev||0)*.18)},pend:{L:net.filter(o=>o.pend>0),v:o=>o.pend},prev:{L:net.filter(o=>o.prev>0),v:o=>o.prev},mism:{L:mism}};
   Object.values(S).forEach(x=>{x.t=x.v?x.L.reduce((s,o)=>s+(+x.v(o)||0),0):null});return S}
 function misSummary(SETS,f,ml){
   return `<details class="card pad" style="margin-top:12px" ${view.misSumOff?"":"open"} id="misSum"><summary style="cursor:pointer;font-weight:700">📊 MIS summary <span class="small mute" style="font-weight:400">· ${ml(f.from)} – ${ml(f.to)}${f.sm?" · "+esc(f.sm):""}${f.dsa?" · "+esc(f.dsa):""}${f.bank?" · "+esc(f.bank):""} · follows the filters below · click a line to see its cases</span></summary>
@@ -2819,7 +2817,7 @@ function aMis(){const D=misRows();const noSheet=!S.mis?`<div class="small" style
   const box=(t,v,sub,st)=>`<div class="card stat"><span>${t}</span><b style="${st||""}">${v}</b><div class="small mute">${sub}</div></div>`;
   let h=noSheet+`<div class="stats">${box("Disbursed cases",L3.length,`${ml(f.from)} – ${ml(f.to)}`)}${box("Disbursed amount",fmtL(sum(L3,"disb"))||"—",`sanctioned ${fmtL(sum(L3,"sanc"))||"—"} · achievement ${fmtL(sum(L3,"ach"))||"₹0"}`,"color:var(--green)")}
     ${box("SN Revenue",fmtL(sum(L3,"rev"))||"—",`New Net ${fmtL(sum(L3,"revNN"))||"₹0"} · New Gross ${fmtL(sum(L3,"revNG"))||"₹0"}`,"color:var(--brand)")}${box("Net Revenue",fmtL(sum(L3,"net"))||"—",`after connector fees ${fmtL(sum(L3,"cfee"))||"₹0"}`,"color:var(--green)")}
-    ${box("Received",fmtL(sum(L3,"rcv"))||"₹0",`<span style="color:#c0392b">still to receive ${fmtL(sum(L3,"toR"))||"₹0"}</span> · ${L3.filter(o=>o.toR>1).length} cases`,"color:var(--green)")}${box("Pending disbursal",fmtL(SETS.pend.t)||"—",`pending revenue ${fmtL(SETS.prev.t)||"₹0"}`,"color:#c0392b")}</div>
+    ${box("Received",fmtL(sum(L3,"rcv"))||"₹0",`<span style="color:#c0392b">still to receive ${fmtL(sum(L3,"toR"))||"₹0"}</span> · ${L3.filter(o=>o.toR>1).length} cases`,"color:var(--green)")}${box("GST pending",fmtL(SETS.gstp.t)||"₹0",`${SETS.gstp.L.length} cases · 18% GST still to come`,"color:#8a5300")}</div>
    ${misSummary(SETS,f,ml)}
    <div class="card pad" style="margin-top:12px"><div class="row" style="gap:10px;flex-wrap:wrap"><div class="sbox" style="flex:1;min-width:280px"><input id="misQ" type="search" placeholder="Search customer, connector, bank, DSA, Sr no" value="${esc(f.q)}"><button type="button" class="btn sbtn" data-sgo="misQ">🔍 Search</button></div>
      <select id="misFrom">${months.map(m=>`<option value="${m}" ${f.from===m?"selected":""}>${ml(m)}</option>`).join("")}</select><span class="mute small" style="align-self:center">to</span><select id="misTo">${months.map(m=>`<option value="${m}" ${f.to===m?"selected":""}>${ml(m)}</option>`).join("")}</select>${sel("misSm","sm","All SMs",uq("sm"))}${sel("misDsa","dsa","All DSAs",uq("dsa"))}${sel("misBank","bank","All banks",uq("bank"))}</div>
@@ -2831,7 +2829,7 @@ function aMis(){const D=misRows();const noSheet=!S.mis?`<div class="small" style
   const payCell=o=>`${o.rcv?`<b style="color:var(--green)">${R0(o.rcv)}</b>`:'<span class="mute">₹0</span>'}${o.toR>1?`<div class="small" style="color:#b42318">${R0(o.toR)} to receive</div>`:""}`;
   const payPill=o=>{if(!o.pay)return '<span class="mute small">not disbursed</span>';const c=o.pay==="recd"?"background:#e3f4e8;color:#1e7a3c":o.pay==="gst"?"background:#fff1d6;color:#8a5300":"background:#fde8e6;color:#b42318";return `<span class="pill" style="${c}">${o.pay==="recd"?"✓ Full Payment Received":o.pay==="gst"?"🟡 GST Pending":"⏳ Pending"}</span>`};
   const srcTag=o=>o.src==="crm"?' <span class="prsrc">CRM</span>':o.src==="pr"?' <span class="prsrc" style="background:#fff4e0;color:#8a5300">PR</span>':"";
-  if(!f.wide)h+=`<div class="card tw prbox" style="margin-top:12px"><table><thead><tr><th>Sr · month</th><th>Customer · bank</th><th>DSA · SM</th><th class="num">Loan · sanctioned</th><th class="num">Disbursed</th><th class="num">SN revenue · type</th><th class="num">Connector</th><th class="num">Net revenue</th><th class="num">Received</th><th>Payment</th><th></th></tr></thead><tbody>
+  if(!f.wide)h+=`<div class="card tw prbox" style="margin-top:12px"><table class="mistab"><thead><tr><th>Sr · month</th><th>Customer · bank</th><th>DSA · SM</th><th class="num">Loan · sanctioned</th><th class="num">Disbursed</th><th class="num">SN revenue · type</th><th class="num">Connector</th><th class="num">Net revenue</th><th class="num">Received</th><th>Payment</th><th></th></tr></thead><tbody>
    ${rows.map(o=>`<tr class="sclk" data-msr="${esc(o.sr)}"><td class="num" style="text-align:left;white-space:nowrap"><b>${esc(o.sr)}</b>${srcTag(o)}<div class="small mute">${MN(o.lm)||"—"}</div></td><td><b>${esc(o.cu)}</b><div class="small mute">${esc(o.bank)||"—"}${!misNA(o.con)?" · "+esc(o.con):""}</div></td><td class="small">${esc(o.dsa)||"—"}<div class="mute">${esc(o.sm)||""}</div></td>
      <td class="num">${R0(o.ask)}<div class="small mute">${o.sanc?"sanc "+R0(o.sanc):""}</div></td><td class="num"><b>${R0(o.disb)}</b>${o.pendD?`<div class="small" style="color:#c0392b">${R0(o.pendD)} pending</div>`:""}${o.tr&&o.tr.length?`<div class="small mute">${o.tr.length+1} parts</div>`:o.d1d?`<div class="small mute">${dd(o.d1d)}</div>`:""}</td>
      <td class="num">${R0(o.rev)}<div class="small mute">${esc(o.pt)||""}${o.pt?" · ":""}${P(/^gross/i.test(o.pt)?o.fg:o.fn)}</div></td><td class="num">${o.cfee?"− "+R0(o.cfee):R0(0)}${o.cp?`<div class="small mute">${P(o.cp)}</div>`:""}</td><td class="num"><b style="color:var(--green)">${R0(o.net)}</b></td>
