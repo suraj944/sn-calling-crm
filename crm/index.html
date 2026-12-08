@@ -534,6 +534,9 @@ ol.tl{list-style:none;margin:6px 0 0;padding:0 0 0 14px;border-left:2px solid va
 #modal.aeview .aeseg button:disabled{cursor:default}#modal.aeview .aeseg button:disabled:not(.on){color:#a0a6b4}#modal.aeview #aeFill{display:none}
 .aecard{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px;background:#f7f8fc}
 @keyframes mshake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}#modal.mshake{animation:mshake .25s ease 2}@media(prefers-reduced-motion:reduce){#modal.mshake{animation:none}}
+/* page size (Suraj, 8 Dec): desktop shows the page at 85% by default so more fits on screen; Aa button changes it */
+@media(min-width:900px){html{zoom:var(--pz,.85)}.modal,.pmw{max-height:calc(92vh / var(--pz,.85))}.prbox{max-height:calc(100vh / var(--pz,.85) - 120px)}}@media(max-width:899px){.pzbtn{display:none}}
+.missum2{display:grid;grid-template-columns:1fr 1fr;gap:0 18px}.missum2 table{width:100%}.missum td{padding:6px 10px}@media(max-width:1100px){.missum2{grid-template-columns:1fr}}
 .missum tr.msk{cursor:pointer}.missum tr.msk:hover td{background:#f5f8ff}.missum tr.msk.on td{background:#eef3ff}
 </style>
 </head>
@@ -562,6 +565,14 @@ ol.tl{list-style:none;margin:6px 0 0;padding:0 0 0 14px;border-left:2px solid va
  <div class="cfm-f"><button class="btn" id="cfmNo">Cancel</button><button class="btn pri" id="cfmYes">Yes</button></div></div></div>
 
 <script>
+/* page size: 3 steps, saved on this computer */
+const PZ=[[.75,"Small"],[.85,"Medium"],[1,"Large"]];
+function pzGet(){let v=.85;try{const x=+localStorage.getItem("snPZ");if(PZ.some(a=>a[0]===x))v=x}catch(e){}return v}
+function pzSet(v){try{localStorage.setItem("snPZ",String(v))}catch(e){}document.documentElement.style.setProperty("--pz",v)}
+pzSet(pzGet());
+/* zoom factor of the page, to place popups and tooltips correctly */
+const ZF=()=>innerWidth>=900?(parseFloat(getComputedStyle(document.documentElement).zoom)||1):1;
+
 /* ================= CONFIG ================= */
 const SHEET_ID="1Aw73vwzpFFdyT08j8BZ4klGE7uamFJwpew7kBCSHLrU";
 const SHEET_URL_DEFAULT="https://docs.google.com/spreadsheets/d/"+SHEET_ID+"/edit";
@@ -913,9 +924,10 @@ function setSync(){
   $("#refresh").style.display=MODE==="login"?"none":"";$("#menuBtn").style.display=MODE==="login"?"none":"";
   $("#whoBox").style.display=(MODE==="login"||MODE==="loading"||!isLead()||!canViewAs())?"none":"";
   $("#userBox").innerHTML=ME&&MODE!=="login"?`<div class="userchip"><div class="av">${initials(ME.name)}</div><div><b>${esc(ME.name)}</b><div class="small mute">${esc(ME.role)}</div></div></div>
-    <button class="btn sm" id="chPin">🔑 PIN</button><button class="btn sm" id="logout">Log out</button>`:"";
+    <button class="btn sm pzbtn" id="pzBtn" title="Page size – click to change (Small / Medium / Large)">Aa ${PZ.find(a=>a[0]===pzGet())[1]}</button><button class="btn sm" id="chPin">🔑 PIN</button><button class="btn sm" id="logout">Log out</button>`:"";
   if($("#logout"))$("#logout").onclick=async()=>{await Script.logout();view={...view,who:"admin",tab:"today",ctab:"",sel:new Set()};showLogin()};
   if($("#chPin"))$("#chPin").onclick=openChangePin;
+  if($("#pzBtn"))$("#pzBtn").onclick=()=>{const v=pzGet(),i=PZ.findIndex(a=>a[0]===v),n=PZ[(i+1)%PZ.length];pzSet(n[0]);$("#pzBtn").textContent="Aa "+n[1]};
 }
 $("#refresh").onclick=()=>{if(!BUSY&&MODE!=="login")reload()};
 setInterval(()=>{const a=document.activeElement,typing=a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&a.type!=="search";
@@ -1315,7 +1327,7 @@ function hbars(rows,{fmtV=v=>v,emptyMsg="No data in this period"}={}){
 function bindTips(){
   let tip=$("#tip");if(!tip){tip=document.createElement("div");tip.id="tip";document.body.appendChild(tip)}
   document.querySelectorAll("[data-tip]").forEach(el=>{
-    el.onmousemove=e=>{tip.textContent=el.dataset.tip;tip.style.display="block";const x=Math.min(e.clientX+14,innerWidth-tip.offsetWidth-8);tip.style.left=x+"px";tip.style.top=(e.clientY-36)+"px"};
+    el.onmousemove=e=>{tip.textContent=el.dataset.tip;tip.style.display="block";const z=ZF(),x=Math.min(e.clientX/z+14,innerWidth/z-tip.offsetWidth-8);tip.style.left=x+"px";tip.style.top=(e.clientY/z-36)+"px"};
     el.onmouseleave=()=>tip.style.display="none";
   });
 }
@@ -2779,8 +2791,8 @@ function misSets(L2,L4){const isG=o=>/^gross/i.test(o.pt||""),net=L4.filter(o=>!
   Object.values(S).forEach(x=>{x.t=x.v?x.L.reduce((s,o)=>s+(+x.v(o)||0),0):null});return S}
 function misSummary(SETS,f,ml){
   return `<details class="card pad" style="margin-top:12px" ${view.misSumOff?"":"open"} id="misSum"><summary style="cursor:pointer;font-weight:700">📊 MIS summary <span class="small mute" style="font-weight:400">· ${ml(f.from)} – ${ml(f.to)}${f.sm?" · "+esc(f.sm):""}${f.dsa?" · "+esc(f.dsa):""}${f.bank?" · "+esc(f.bank):""} · follows the filters below · click a line to see its cases</span></summary>
-   <div class="tw" style="margin-top:10px;max-width:860px"><table class="missum"><tbody>${MIS_SUM.map(([k,l,m,sub])=>{const x=SETS[k],v=x.t==null?x.L.length:(x.t?fmtL(x.t):"₹0"),red=(k==="toR"||k==="mism")&&x.L.length;
-     return `<tr class="msk ${f.sumK===k?"on":""}" data-msk="${k}" role="button" tabindex="0" title="Show these ${x.L.length} cases in the table below"><td style="${sub?"padding-left:26px":"font-weight:600"}">${esc(l)}</td><td class="num" style="font-weight:700;white-space:nowrap;${red?"color:#c0392b":""}">${v}</td><td class="small mute">${m}${x.t!=null?` · ${x.L.length} cases`:""}</td><td class="small" style="color:var(--brand);white-space:nowrap">View ›</td></tr>`}).join("")}</tbody></table></div></details>`}
+   <div class="missum2" style="margin-top:8px">${[MIS_SUM.slice(0,Math.ceil(MIS_SUM.length/2)),MIS_SUM.slice(Math.ceil(MIS_SUM.length/2))].map(part=>`<div class="tw"><table class="missum"><tbody>${part.map(([k,l,m,sub])=>{const x=SETS[k],v=x.t==null?x.L.length:(x.t?fmtL(x.t):"₹0"),red=(k==="toR"||k==="mism")&&x.L.length;
+     return `<tr class="msk ${f.sumK===k?"on":""}" data-msk="${k}" role="button" tabindex="0" title="Show these ${x.L.length} cases in the table below"><td style="${sub?"padding-left:26px":"font-weight:600"}">${esc(l)}</td><td class="num" style="font-weight:700;white-space:nowrap;${red?"color:#c0392b":""}">${v}</td><td class="small mute">${m}${x.t!=null?` · ${x.L.length} cases`:""}</td><td class="small" style="color:var(--brand);white-space:nowrap">View ›</td></tr>`}).join("")}</tbody></table></div>`).join("")}</div></details>`}
 function aMis(){const D=misRows();const noSheet=!S.mis?`<div class="small" style="margin-bottom:12px;background:#fff8e6;border:1px solid #f2d79b;color:#7a4b00;border-radius:10px;padding:9px 12px">📒 The master sheet data is not showing yet – paste it into the <b>MIS</b> tab of the Google Sheet (from row 2) and make sure server <b>Version 11.38</b> is pasted. Until then this shows the CRM lead cases only.</div>`:"";
   if(!D.length)return noSheet+`<div class="card pad empty">No cases yet.</div>`;
   const months=[...new Set(D.map(o=>o.lm).filter(Boolean))].sort(),f=view.mis||(view.mis={from:months[0]||"",to:months[months.length-1]||"",sm:"",dsa:"",bank:"",st:"",q:"",open:"",src:""});if(f.to<months[months.length-1]&&!f.toSet)f.to=months[months.length-1];
@@ -2886,7 +2898,7 @@ function bindMis(){const f=view.mis;if(!f)return;if($("#misWide"))$("#misWide").
   document.querySelectorAll("[data-mcase]").forEach(a=>a.onclick=e=>{e.preventDefault();e.stopPropagation();openCase(a.dataset.mcase)});wireSearch("misQ",v=>{f.q=v});
   document.querySelectorAll("[data-msr]").forEach(tr=>tr.onclick=()=>{const o=misRows().find(x=>x.sr===tr.dataset.msr);if(!o)return;if(o.src==="pr")openPayReg(o._pi);else openMisBox(o)});
   document.querySelectorAll("[data-aeo]").forEach(a=>a.onclick=e=>{e.preventDefault();const o=misSheetRows().find(x=>x._i===+a.dataset.aeo);if(o)openAcc(o,o.code?CASES().find(c=>c.code===o.code):null)});
-  const tip=$("#misTip"),ch=document.querySelector(".mischart");if(tip&&ch)ch.querySelectorAll(".misbar").forEach(r=>{r.onmouseenter=()=>{tip.style.display="block";tip.textContent=r.dataset.tip};r.onmousemove=e=>{const b=ch.getBoundingClientRect();tip.style.left=(e.clientX-b.left+10)+"px";tip.style.top=(e.clientY-b.top-30)+"px"};r.onmouseleave=()=>{tip.style.display="none"}})}
+  const tip=$("#misTip"),ch=document.querySelector(".mischart");if(tip&&ch)ch.querySelectorAll(".misbar").forEach(r=>{r.onmouseenter=()=>{tip.style.display="block";tip.textContent=r.dataset.tip};r.onmousemove=e=>{const b=ch.getBoundingClientRect(),z=ZF();tip.style.left=((e.clientX-b.left)/z+10)+"px";tip.style.top=((e.clientY-b.top)/z-30)+"px"};r.onmouseleave=()=>{tip.style.display="none"}})}
 
 /* ---------- 🧾 ACCOUNTS ENTRY – one format for the whole case (Suraj, 3 Dec · server 11.39) ----------
    The accounts team (or Admin) fills everything for a case in one form: lead, connector, DSA + payout terms, 1st–4th disbursal,
@@ -3321,7 +3333,7 @@ function datePick(inp,opt){if(!inp||inp.dataset.dp)return;opt=opt||{};inp.datase
   const w=document.createElement("span");w.className="dpw";inp.parentNode.insertBefore(w,inp);w.appendChild(inp);inp.setAttribute("autocomplete","off");
   const b=document.createElement("button");b.type="button";b.className="dpb";b.title=month?"Choose month":"Choose date";b.setAttribute("aria-label",b.title);b.innerHTML=DP_IC;w.appendChild(b);
   let pop=null,view=null,add=false;const today=new Date();today.setHours(0,0,0,0);
-  const place=()=>{if(!pop)return;const r=inp.getBoundingClientRect(),h=pop.offsetHeight,W=pop.offsetWidth;let top=r.bottom+6;if(top+h>innerHeight-8&&r.top-h-6>8)top=r.top-h-6;pop.style.top=top+"px";pop.style.left=Math.max(8,Math.min(r.left,innerWidth-W-8))+"px"};
+  const place=()=>{if(!pop)return;const z=ZF(),R0=inp.getBoundingClientRect(),r={top:R0.top/z,bottom:R0.bottom/z,left:R0.left/z},iH=innerHeight/z,iW=innerWidth/z,h=pop.offsetHeight,W=pop.offsetWidth;let top=r.bottom+6;if(top+h>iH-8&&r.top-h-6>8)top=r.top-h-6;pop.style.top=top+"px";pop.style.left=Math.max(8,Math.min(r.left,iW-W-8))+"px"};
   const close=()=>{if(!pop)return;pop.remove();pop=null;w.classList.remove("open");document.removeEventListener("mousedown",outside,true);window.removeEventListener("scroll",place,true);window.removeEventListener("resize",place);document.removeEventListener("keydown",esc_,true)};
   const outside=e=>{if(pop&&!pop.contains(e.target)&&!w.contains(e.target))close()};const esc_=e=>{if(e.key==="Escape"&&pop){e.stopPropagation();close();inp.focus()}};
   const set=(val,d)=>{const had=inp.value.trim();inp.value=val;inp.dispatchEvent(new Event("input",{bubbles:true}));if(opt.onPick)opt.onPick(d,add&&!!had);close()};
@@ -3978,7 +3990,7 @@ function eodPicker(btn){let pp=$("#eodPick");if(pp){pp.remove();return}
    <div class="eod-pk-l">${[["In CRM",all.filter(x=>x.crm)],["Not in CRM – SM name on the lead form",all.filter(x=>!x.crm)]].filter(g=>g[1].length).map(([t,L])=>`<div class="eod-pk-g">${t}</div>`+L.map(r=>{const w=[r.calls?r.calls+" calls":"",r.leads?r.leads+" lead"+(r.leads===1?"":"s"):""].filter(Boolean).join(" · ");return `<label><input type="checkbox" value="${esc(r.key)}"${hid.has(r.key)?"":" checked"}><span><b>${esc(r.name)}</b><small>${esc(r.role||"")}</small></span><em>${w?w+" MTD":"nothing this month"}</em></label>`}).join("")).join("")}</div>
    <div class="eod-pk-f"><span class="small mute" id="eodPkN"></span><button class="btn sm" id="eodPkC">Cancel</button><button class="btn sm pri" id="eodPkA">Apply</button></div>`;
   document.body.appendChild(pp);
-  const place=()=>{const r=btn.getBoundingClientRect(),w=Math.min(340,innerWidth-16);pp.style.width=w+"px";pp.style.left=Math.max(8,Math.min(r.right-w,innerWidth-w-8))+"px";pp.style.top=(r.bottom+6)+"px";pp.style.maxHeight=Math.max(240,innerHeight-r.bottom-20)+"px"};place();
+  const place=()=>{const z=ZF(),R0=btn.getBoundingClientRect(),r={right:R0.right/z,bottom:R0.bottom/z},iW=innerWidth/z,iH=innerHeight/z,w=Math.min(340,iW-16);pp.style.width=w+"px";pp.style.left=Math.max(8,Math.min(r.right-w,iW-w-8))+"px";pp.style.top=(r.bottom+6)+"px";pp.style.maxHeight=Math.max(240,iH-r.bottom-20)+"px"};place();
   const boxes=[...pp.querySelectorAll("input[type=checkbox]")],cnt=()=>{const n=boxes.filter(b=>b.checked).length;$("#eodPkN").textContent=`${n} of ${boxes.length} ticked`;$("#eodPkA").disabled=!n};cnt();
   boxes.forEach(b=>b.onchange=cnt);
   pp.querySelectorAll("[data-q]").forEach(b=>b.onclick=()=>{const q=b.dataset.q;boxes.forEach(x=>{const r=all.find(y=>y.key===x.value);x.checked=q==="all"?true:q==="none"?false:!!(r&&(r.calls||r.leads))});cnt()});
