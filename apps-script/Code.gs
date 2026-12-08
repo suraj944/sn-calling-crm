@@ -196,6 +196,10 @@ const CP_STAGES = ["To call", "Follow-up", "Interested", "Approval pending", "Ap
 // mobile numbers of CPs that Admin / CEO approved – a contract can be signed only with these
 function cpApprovedPhones_() { return memo_("cpOk", () => { const s = new Set(); try { cpAll_().forEach(x => { if (x.r[CPX_["Stage"]] === "Approved") { const k = phoneKey_(x.r[CPX_["Phone"]]); if (k.length === 10) s.add(k); } }); } catch (e) {} return s; }); }
 const cpApprover_ = me => !!me && (me.role === "Admin" || /^ceo$/i.test(String(me.role || "")));
+// 11.48: only the CEO (Deepak sir) approves or rejects a CP – Admin still sees the terms (Suraj, 8 Dec)
+const cpDecider_ = me => !!me && /^ceo$/i.test(String(me.role || ""));
+// approved by someone who is CEO (only those CPs get a partner login)
+function cpCeoOk_(r) { const by = norm_(r[CPX_["Approved by"]]); return r[CPX_["Stage"]] === "Approved" && !!by && emps_().some(e => /^ceo$/i.test(e.role) && norm_(e.name) === by); }
 function cpSheet_() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   let sh = ss.getSheetByName("CP Calling");
@@ -300,7 +304,7 @@ function saveCp_(me, op, k, force) {
   const r = x.r.slice(), mine = String(r[CPX_["SM ID"]]).trim() === me.id;
   const set = (h, v) => { r[CPX_[h]] = v; };
   if (op === "decide") {
-    if (!ap) throw new Error("Only Admin or the CEO can approve a CP");
+    if (!cpDecider_(me)) throw new Error("Only the CEO (Deepak sir) can approve or reject a CP");
     const ok = !!k.ok, pay = ok ? pct(k.payout, "Approved payout") : "";
     if (ok && !pay) throw new Error("Enter the payout % you agree to");
     set("Approval", ok ? "Approved" : "Rejected"); set("Stage", ok ? "Approved" : "Rejected"); set("Payout approved %", pay);
@@ -539,7 +543,7 @@ function loadAll_(me) {
     transferTo: transferTargets_(me, emps).map(x => [x.id, x.name, x.role]), xferAll: true,   // 11.32: everyone can transfer the cases they handle · 11.31: Team Lead any case
     handTo: handTargets_(me, emps).map(x => [x.id, x.name, x.role]),
     connectors: connectorsFor_(me, emps),
-    cpCalls: cpFor_(me, emps), cpOn: true, hiddenRoles: hiddenRoles_(), cpOkPhones: [...cpApprovedPhones_()], cpMaster: perms_(me).has("import") || hasDesk_(me) ? cpMaster_() : [], dataCp: true, cpApprover: cpApprover_(me),   // 11.41: CP calling + approval (Admin / CEO)
+    cpCalls: cpFor_(me, emps), cpOn: true, hiddenRoles: hiddenRoles_(), cpOkPhones: [...cpApprovedPhones_()], cpMaster: perms_(me).has("import") || hasDesk_(me) ? cpMaster_() : [], dataCp: true, cpApprover: cpApprover_(me), cpDecider: cpDecider_(me), cpCeoNames: emps.filter(e => /^ceo$/i.test(e.role)).map(e => e.name),   // 11.41: CP calling + approval (Admin / CEO)
     cpData: true, cpPortal: true, pls: me.role === "Admin" || /^ceo$/i.test(String(me.role || "")) ? plRows_() : null,   // 11.47
     pagePerms: true,
     leadForm: true, cpLead: true, meetLoc: true, keepLead: true, fwNoShared: true, phoneEdit: true, cpShared: true, pinView: true, sharedLoan: true, stageNew: true, cpFirm: true, cpFirms: cpFirms_(), removeReq: canAskRemove_(me) || me.role === "Admin", removeReqs: removeReqsFor_(me), payReg: payoutReg_(me), payEdit: true, connInt: true, smSee: true, connVisit: true, connRem: true, mis: misData_(me), misEdit: canMis_(me),   // 11.29 · 11.30 payEdit ·   // 11.28: Team Lead asks Admin to remove a case · 11.27: CP firm drop-down from the "CP List" tab · 11.26: CP name (firm) + CP person name · 11.25: new case at its step; field SM leads = Own field work · 11.24: Lead Shared by sees their cases · 11.23: Admin sees PINs · 11.21: CP details when Lead Shared by = CP · 11.20: add a missing customer number in the case window · 11.19: no "Lead Shared by" for SM - Field work · 11.18: whoever fills the lead form can keep it until documents come · 11.17: Location in field work, CP in the lead form · 11.16: "SM - Field work" role and the "Fill the lead form" permission                                  // Admin can switch each tab on / off, incl. a person's own page tabs (11.15+)                                     // this server knows "CP data" contacts (11.13+)
@@ -1590,7 +1594,8 @@ function plRows_() {
   } catch (e) { return []; }
 }
 function cpById_(id) { id = String(id || "").trim().toUpperCase(); return cpAll_().find(x => String(x.r[CPX_["CP ID"]]).trim().toUpperCase() === id) || null; }
-function cpPub_(x) { const r = x.r; return { id: r[CPX_["CP ID"]], name: String(r[CPX_["CP Name"]]).trim(), firm: String(r[CPX_["Firm"]]).trim(), area: String(r[CPX_["Area"]]).trim(), sm: String(r[CPX_["SM Name"]]).trim(), smId: String(r[CPX_["SM ID"]]).trim(), phone: String(r[CPX_["Phone"]]).trim() }; }
+const cpLoginId_ = id => "SNCC" + String(id || "").replace(/\D/g, "");   // 11.48: CP-24 logs in as SNCC24
+function cpPub_(x) { const r = x.r; return { id: r[CPX_["CP ID"]], loginId: cpLoginId_(r[CPX_["CP ID"]]), name: String(r[CPX_["CP Name"]]).trim(), firm: String(r[CPX_["Firm"]]).trim(), area: String(r[CPX_["Area"]]).trim(), sm: String(r[CPX_["SM Name"]]).trim(), smId: String(r[CPX_["SM ID"]]).trim(), phone: String(r[CPX_["Phone"]]).trim() }; }
 // Admin (or CEO): op "on" with a password (gives / resets the login), "off" (stops it)
 function cpPortalAdmin_(me, id, op, pw) {
   if (!cpApprover_(me)) throw new Error("Only Admin can give a CP a login");
@@ -1598,6 +1603,7 @@ function cpPortalAdmin_(me, id, op, pw) {
   const sh = cpSheet_(), c = CPX_["Portal login"] + 1;
   if (op === "off") { sh.getRange(x.row, c, 1, 2).setValues([["No", ""]]); cpLogoutAll_(x.r[CPX_["CP ID"]]); audit_(me.name, me, "CP portal login stopped for " + id); return { saved: true }; }
   if (x.r[CPX_["Stage"]] !== "Approved") throw new Error("Give a login only to an Approved CP – approve " + id + " first");
+  if (!cpCeoOk_(x.r)) throw new Error("Only a CP approved by the CEO (Deepak sir) gets a login – " + id + " was approved by " + (x.r[CPX_["Approved by"]] || "someone else") + ". Ask Deepak sir to approve it in CP calling.");
   pw = String(pw || "").trim();
   if (pw.length < 6) throw new Error("Password should have at least 6 characters");
   sh.getRange(x.row, c, 1, 2).setNumberFormat("@").setValues([["Yes", pw]]);   // 11.48: the password stays visible for Admin (like employee PINs)
@@ -1609,14 +1615,15 @@ const cpHash_ = (id, pw) => hash_("cp:" + String(id).trim().toUpperCase(), pw);
 function cpLogoutAll_(id) { const props = PropertiesService.getScriptProperties(); id = String(id).trim().toUpperCase();
   Object.entries(props.getProperties()).forEach(([k, v]) => { if (k.startsWith("c:")) { try { const s = JSON.parse(v); if (s.cp === id || s.exp < Date.now()) props.deleteProperty(k); } catch (e) { props.deleteProperty(k); } } }); }
 function cpLogin_(id, pw) {
-  id = String(id || "").trim().toUpperCase().replace(/^CP\s*-?\s*/, "CP-"); pw = String(pw || "").trim();
-  if (!id || !pw) throw new Error("Enter your CP ID and password");
+  // 11.48: the login ID is SNCC<number> (SNCC24 = CP-24); SNCC-24, sncc 24 and CP-24 work too
+  const m = String(id || "").trim().toUpperCase().match(/^(?:SNCC|CP)\s*-?\s*0*(\d+)$/); id = m ? "CP-" + m[1] : String(id || "").trim().toUpperCase(); pw = String(pw || "").trim();
+  if (!id || !pw) throw new Error("Enter your login ID and password");
   const cache = CacheService.getScriptCache(), fk = "cpfail:" + id, fails = Number(cache.get(fk) || 0);
   if (fails >= MAX_FAILS) throw new Error("Too many wrong attempts. Try again in " + LOCK_MIN + " minutes.");
   const x = cpById_(id);
   const saved = x ? String(x.r[CPX_["Portal password"]]).trim() : "";
-  const ok = !!x && x.r[CPX_["Portal login"]] === "Yes" && x.r[CPX_["Stage"]] === "Approved" && !!saved && (saved === pw || saved === cpHash_(id, pw));   // 11.48: plain password (older logins: hash)
-  if (!ok) { cache.put(fk, String(fails + 1), LOCK_MIN * 60); throw new Error("Wrong CP ID or password"); }
+  const ok = !!x && x.r[CPX_["Portal login"]] === "Yes" && cpCeoOk_(x.r) && !!saved && (saved === pw || saved === cpHash_(id, pw));   // 11.48: plain password (older logins: hash)
+  if (!ok) { cache.put(fk, String(fails + 1), LOCK_MIN * 60); throw new Error("Wrong login ID or password"); }
   cache.remove(fk);
   cpSheet_().getRange(x.row, CPX_["Portal last login"] + 1).setValue(now_());
   cpLogoutAll_("~");   // tidy expired CP sessions
@@ -1630,7 +1637,7 @@ function cpAuth_(token) {
   if (!raw) throw new Error("AUTH: Session expired – please log in again");
   const s = JSON.parse(raw); if (s.exp < Date.now()) throw new Error("AUTH: Session expired – please log in again");
   const x = cpById_(s.cp);
-  if (!x || x.r[CPX_["Portal login"]] !== "Yes" || x.r[CPX_["Stage"]] !== "Approved") throw new Error("AUTH: Your login is no longer active – call your SN contact");
+  if (!x || x.r[CPX_["Portal login"]] !== "Yes" || !cpCeoOk_(x.r)) throw new Error("AUTH: Your login is no longer active – call your SN contact");
   return x;
 }
 function cpAct_(x, b) {
@@ -1647,7 +1654,7 @@ function cpAct_(x, b) {
   const leads = plAll_().filter(y => String(y.r[PLX_["CP ID"]]).trim().toUpperCase() === String(cp.id).toUpperCase()).map(y => { const r = y.r;
     return { id: r[0], at: r[PLX_["Received"]], name: r[PLX_["Customer Name"]], phone: r[PLX_["Customer Contact"]], typ: r[PLX_["Typology"]], proj: r[PLX_["Project / Building"]],
       av: r[PLX_["Agreement Value"]], la: r[PLX_["Loan Amount"]], rem: r[PLX_["Remark"]], status: r[PLX_["Status"]], notes: r[PLX_["Notes"]], case: pub(plCase_(String(r[PLX_["Case Code"]]).trim(), cases)) }; }).reverse();
-  return { cp: { id: cp.id, name: cp.name, firm: cp.firm, sm: cp.sm }, types: PL_TYPES, leads: leads };
+  return { cp: { id: cp.id, loginId: cp.loginId, name: cp.name, firm: cp.firm, sm: cp.sm }, types: PL_TYPES, leads: leads };
 }
 function partnerLead_(cp, b) {
   const clean = v => String(v || "").replace(/[<>]/g, "").replace(/^[=+\-@]/, "'$&").replace(/\s+/g, " ").trim();

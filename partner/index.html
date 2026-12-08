@@ -97,9 +97,9 @@ function logout(quiet){if(T&&!quiet)cpCall("logout").catch(()=>{});T=null;D=null
 
 /* ---------- login ---------- */
 function showLogin(msg){$("me").innerHTML="";
-  app.innerHTML=`<div class="login"><h1>Partner login</h1><p class="lede">Log in with the CP ID and password your SN contact gave you.</p>
+  app.innerHTML=`<div class="login"><h1>Partner login</h1><p class="lede">Log in with the login ID (SNCC…) and password your SN contact gave you.</p>
   <form class="card" id="lf"><div class="err ${msg?"show":""}" id="err">${esc(msg||"")}</div>
-  <label for="cid">CP ID</label><input id="cid" autocomplete="username" placeholder="e.g. CP-24" autocapitalize="characters">
+  <label for="cid">Login ID</label><input id="cid" autocomplete="username" placeholder="e.g. SNCC24" autocapitalize="characters">
   <label for="pw">Password</label><input id="pw" type="password" autocomplete="current-password">
   <button class="btn full" id="go" style="margin-top:16px">Log in</button>
   <p class="sub" style="margin:12px 0 0">No login yet or forgot the password? Call your SN contact.</p></form></div>`;
@@ -110,7 +110,7 @@ function showLogin(msg){$("me").innerHTML="";
 /* ---------- after login ---------- */
 async function load(){app.innerHTML='<p class="lede" style="margin-top:30px">Loading…</p>';
   try{D=await cpCall("load")}catch(e){if(T)app.innerHTML=`<div class="card" style="margin-top:20px">${esc(e.message)}</div>`;return}
-  $("me").innerHTML=`${esc(D.cp.name)}<br><span style="color:#b9bec4">${esc(D.cp.id)}</span><button id="pwB">Password</button><button id="outB">Log out</button>`;
+  $("me").innerHTML=`${esc(D.cp.name)}<br><span style="color:#b9bec4">${esc(D.cp.loginId||D.cp.id)}</span><button id="pwB">Password</button><button id="outB">Log out</button>`;
   $("outB").onclick=()=>logout();$("pwB").onclick=()=>{tab="pw";draw()};draw()}
 
 const stepOf=c=>{if(!c)return 0;const s=String(c.status||"");if(c.disb||/disburs/i.test(s))return 4;if(c.sanc||/sanction/i.test(s))return 3;if(c.login||/login/i.test(s))return 2;return 1};
