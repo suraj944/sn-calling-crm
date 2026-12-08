@@ -13,14 +13,31 @@
 <style>
 :root{--ink:#17181a;--mute:#5d646b;--line:#e3e4df;--soft:#f3f4f1;--yel:#FFD43B;--red:#c0392b;--green:#1e7a3c;--amber:#8a5300}
 *{box-sizing:border-box}
+/* computer: shown smaller, like the CRM (Suraj, 8 Dec) */
+@media(min-width:900px){html{zoom:.75}}
 body{margin:0;font-family:Inter,system-ui,sans-serif;background:var(--soft);color:var(--ink);font-size:15px;line-height:1.45}
 .top{background:var(--ink);color:#fff}
 .top .in{max-width:760px;margin:0 auto;padding:16px 18px;display:flex;gap:12px;align-items:center}
 .top b{display:block;font-family:Poppins,Inter,sans-serif;font-size:15px;font-weight:600}
 .top small{color:#b9bec4;font-size:12.5px}
-.top .me{margin-left:auto;text-align:right;font-size:13px}
-@media(max-width:560px){.top small{display:none}.top .in{padding:12px 14px}.top .me{font-size:12px;line-height:1.3}.top .me button{padding:4px 8px;margin-top:4px}}
-.top .me button{background:none;border:1px solid #3a3d42;color:#e8e9eb;border-radius:8px;padding:5px 10px;font:inherit;font-size:12.5px;cursor:pointer;margin-left:6px}
+.top .me{margin-left:auto}
+/* account menu in the top bar */
+.acct{position:relative}
+.acctB{display:flex;align-items:center;gap:10px;background:none;border:1px solid transparent;border-radius:12px;padding:5px 8px 5px 5px;color:#fff;font:inherit;cursor:pointer;text-align:left}
+.acctB:hover,.acctB[aria-expanded="true"]{background:#24262a;border-color:#3a3d42}
+.acctB:focus-visible{outline:2px solid var(--yel);outline-offset:2px}
+.acctB .av{width:34px;height:34px;border-radius:50%;background:var(--yel);color:var(--ink);display:grid;place-items:center;font-weight:700;font-size:14px;flex:0 0 34px}
+.acctB .who b{display:block;font-size:14px;font-weight:600;font-family:Inter,sans-serif;line-height:1.2}
+.acctB .who span{display:block;font-size:12px;color:#b9bec4;line-height:1.2;letter-spacing:.02em}
+.acctB svg{opacity:.7}
+.amenu{position:absolute;right:0;top:calc(100% + 8px);min-width:240px;background:#fff;color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.18);padding:6px;z-index:10}
+.amenu[hidden]{display:none}
+.amenu .mh{padding:10px 12px 10px;border-bottom:1px solid var(--line);margin-bottom:4px}
+.amenu .mh b{display:block;font-size:14px}.amenu .mh span{display:block;font-size:12.5px;color:var(--mute);margin-top:2px}
+.amenu button{display:flex;align-items:center;gap:10px;width:100%;background:none;border:0;border-radius:8px;padding:10px 12px;font:inherit;font-size:14px;color:var(--ink);cursor:pointer;text-align:left}
+.amenu button:hover,.amenu button:focus-visible{background:var(--soft);outline:none}
+.amenu button.out{color:var(--red)}
+@media(max-width:560px){.top small{display:none}.top .in{padding:12px 14px}.acctB .who{display:none}.acctB{padding:4px}}
 main{max-width:760px;margin:0 auto 40px;padding:0 14px}
 h1{font-family:Poppins,Inter,sans-serif;font-size:23px;line-height:1.2;margin:24px 4px 4px}
 .lede{margin:0 4px 16px;color:var(--mute)}
@@ -99,7 +116,7 @@ function logout(quiet){if(T&&!quiet)cpCall("logout").catch(()=>{});T=null;D=null
 function showLogin(msg){$("me").innerHTML="";
   app.innerHTML=`<div class="login"><h1>Partner login</h1><p class="lede">Log in with the login ID (SNCC…) and password your SN contact gave you.</p>
   <form class="card" id="lf"><div class="err ${msg?"show":""}" id="err">${esc(msg||"")}</div>
-  <label for="cid">Login ID</label><input id="cid" autocomplete="username" placeholder="e.g. SNCC24" autocapitalize="characters">
+  <label for="cid">Login ID</label><input id="cid" name="sncc-id" autocomplete="off" placeholder="e.g. SNCC24" autocapitalize="characters">
   <label for="pw">Password</label><input id="pw" type="password" autocomplete="current-password">
   <button class="btn full" id="go" style="margin-top:16px">Log in</button>
   <p class="sub" style="margin:12px 0 0">No login yet or forgot the password? Call your SN contact.</p></form></div>`;
@@ -110,8 +127,16 @@ function showLogin(msg){$("me").innerHTML="";
 /* ---------- after login ---------- */
 async function load(){app.innerHTML='<p class="lede" style="margin-top:30px">Loading…</p>';
   try{D=await cpCall("load")}catch(e){if(T)app.innerHTML=`<div class="card" style="margin-top:20px">${esc(e.message)}</div>`;return}
-  $("me").innerHTML=`${esc(D.cp.name)}<br><span style="color:#b9bec4">${esc(D.cp.loginId||D.cp.id)}</span><button id="pwB">Password</button><button id="outB">Log out</button>`;
-  $("outB").onclick=()=>logout();$("pwB").onclick=()=>{tab="pw";draw()};draw()}
+  const lid=D.cp.loginId||D.cp.id,ini=String(D.cp.name||"?").trim().split(/\s+/).map(w=>w[0]).slice(0,2).join("").toUpperCase();
+  $("me").innerHTML=`<div class="acct"><button class="acctB" id="acctB" aria-haspopup="menu" aria-expanded="false" aria-controls="acctM"><span class="av" aria-hidden="true">${esc(ini)}</span><span class="who"><b>${esc(D.cp.name)}</b><span>${esc(lid)}</span></span>
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+    <div class="amenu" id="acctM" role="menu" hidden><div class="mh"><b>${esc(D.cp.name)}</b><span>Login ID ${esc(lid)}${D.cp.firm?" · "+esc(D.cp.firm):""}</span><span>SN contact: ${esc(D.cp.sm||"SN team")}</span></div>
+    <button role="menuitem" id="pwB"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Change password</button>
+    <button role="menuitem" class="out" id="outB"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M9 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h3M16 17l5-5-5-5M21 12H9"/></svg>Log out</button></div></div>`;
+  const mb=$("acctB"),mm=$("acctM"),shut=()=>{mm.hidden=true;mb.setAttribute("aria-expanded","false")};
+  mb.onclick=e=>{e.stopPropagation();const o=mm.hidden;mm.hidden=!o;mb.setAttribute("aria-expanded",String(o));if(o)$("pwB").focus()};
+  document.addEventListener("click",e=>{if(!e.target.closest(".acct"))shut()});document.addEventListener("keydown",e=>{if(e.key==="Escape"){shut();mb.focus()}});
+  $("outB").onclick=()=>{shut();logout()};$("pwB").onclick=()=>{shut();tab="pw";draw()};draw()}
 
 const stepOf=c=>{if(!c)return 0;const s=String(c.status||"");if(c.disb||/disburs/i.test(s))return 4;if(c.sanc||/sanction/i.test(s))return 3;if(c.login||/login/i.test(s))return 2;return 1};
 const lost=c=>c&&/not interested|cancel|reject|closed|lost/i.test(c.status||"");
