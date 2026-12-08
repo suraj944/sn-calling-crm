@@ -201,7 +201,7 @@ function showLogin(msg){$("me").innerHTML="";
     catch(x){idle();$("err").textContent=x.message==="Failed to fetch"?"No internet – please try again.":x.message;$("err").classList.add("show");b.disabled=false;b.textContent="Log in"}}}
 
 /* ---------- after login ---------- */
-async function load(fromLogin){if(!fromLogin)busy("Loading your account","",["Loading your customers"]);
+async function load(fromLogin){if(!fromLogin)busy("Opening your account","Welcome back",["Loading your customers"],"fl");
   try{D=await cpCall("load")}catch(e){idle();if(T)app.innerHTML=`<div class="card" style="margin-top:20px">${esc(e.message)}</div>`;return}
   if(fromLogin)await doneTick("Welcome, "+String(D.cp.name||"").split(" ")[0],"You're logged in");idle();
   const lid=D.cp.loginId||D.cp.id,ini=String(D.cp.name||"?").trim().split(/\s+/).map(w=>w[0]).slice(0,2).join("").toUpperCase();
@@ -235,7 +235,7 @@ function draw(){const L=D.leads,cnt=f=>L.filter(f).length;
   app.querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>{tab=b.dataset.t;draw()});
   if(tab==="new")bindForm();
   if(tab==="pw")$("pf").onsubmit=async e=>{e.preventDefault();$("err").classList.remove("show");$("ok").classList.remove("show");
-    busy("Saving your password","",["Checking your current password","Saving the new one"]);
+    busy("Saving your password","",["Checking your current password","Saving the new one"],"fl");
     try{await cpCall("pw",{old:$("op").value,pw:$("np").value});await doneTick("Password changed");idle();$("ok").textContent="Password changed.";$("ok").classList.add("show");$("op").value=$("np").value=""}
     catch(x){idle();$("err").textContent=x.message;$("err").classList.add("show")}}}
 
