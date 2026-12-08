@@ -1071,12 +1071,19 @@ function sideNav(tabs){
 const plL=v=>{const n=+String(v||"").replace(/[^\d.]/g,"")||0;return n?fmtL(n):"—"};
 function plStage(o){if(o.Status==="Closed")return '<span class="pill s-ni">Closed</span>';if(!o.case)return o["Case Code"]?`<span class="pill s-new">${esc(o["Case Code"])}</span>`:'<span class="pill s-cb">New – assign</span>';
   return `<a class="lnk" href="#" data-plcase="${esc(o.case.code)}"><b>${esc(o.case.code)}</b></a><div class="small mute">${esc(o.case.status||"")}${o.case.with?" · "+esc(o.case.with):""}</div>`}
-function aPl(){const P=S.pls||[],f=view.plf||(view.plf={st:"new",q:""});
+function aPl(){const P0=S.pls||[],f=view.plf||(view.plf={st:"new",q:""});
+  /* filter by CP and by SM (Suraj, 8 Dec) */
+  const cpList=[...new Map(P0.map(o=>[o["CP ID"],o["CP Name"]])).entries()].sort((a,b)=>String(a[1]).localeCompare(String(b[1])));
+  const smList=[...new Set(P0.map(o=>o["SM Name"]).filter(Boolean))].sort();
+  if(f.cp&&!cpList.some(x=>x[0]===f.cp))f.cp="";if(f.sm&&!smList.includes(f.sm))f.sm="";
+  const P=P0.filter(o=>(!f.cp||o["CP ID"]===f.cp)&&(!f.sm||o["SM Name"]===f.sm));
   const st={new:P.filter(o=>o.Status==="New"),as:P.filter(o=>o.Status==="Assigned"),cl:P.filter(o=>o.Status==="Closed"),all:P};
   const q=f.q.trim().toLowerCase(),L=(st[f.st]||P).filter(o=>!q||[o["Customer Name"],o["Customer Contact"],o["CP Name"],o["CP Firm"],o["Lead ID"],o["Case Code"],o["SM Name"]].join(" ").toLowerCase().includes(q));
   const cps=(S.cps||[]).filter(o=>o.stage==="Approved"),on=cps.filter(o=>o.portal==="Yes").length;
   return `<div class="stats">${[["New – to assign",st.new.length,"color:#8a5300"],["Assigned",st.as.length,"color:var(--brand)"],["Closed",st.cl.length,""],["CPs with login",on+" of "+cps.length+" approved",""]].map(([t,v,c])=>`<div class="card stat"><span>${t}</span><b style="${c}">${v}</b></div>`).join("")}</div>
-   <div class="card pad" style="margin-bottom:12px"><div class="row" style="gap:10px;flex-wrap:wrap;align-items:center"><div class="sbox" style="flex:1;min-width:260px"><input id="plQ" type="search" placeholder="Search customer, mobile, CP, PL / SNFS code" value="${esc(f.q)}"></div>
+   <div class="card pad" style="margin-bottom:12px"><div class="row" style="gap:10px;flex-wrap:wrap;align-items:center"><div class="sbox" style="flex:1;min-width:240px"><input id="plQ" type="search" placeholder="Search customer, mobile, CP, PL / SNFS code" value="${esc(f.q)}"></div>
+     ${f.st==="lg"?"":`<select id="plCp" style="min-width:170px"><option value="">All CPs</option>${cpList.map(([id,n])=>`<option value="${esc(id)}" ${f.cp===id?"selected":""}>${esc(n)} · ${esc(cpLid({id}))} (${P0.filter(o=>o["CP ID"]===id).length})</option>`).join("")}</select>
+     <select id="plSm" style="min-width:140px"><option value="">All SMs</option>${smList.map(n=>`<option ${f.sm===n?"selected":""}>${esc(n)}</option>`).join("")}</select>`}
      ${[["new","New",st.new.length],["as","Assigned",st.as.length],["cl","Closed",st.cl.length],["all","All",P.length],["lg","🔑 CP logins",on+" / "+cps.length]].map(([k,l,n])=>`<button class="chip ${f.st===k?"on":""}" data-plst="${k}">${l} · ${n}</button>`).join("")}</div>
      <div class="small mute" style="margin-top:8px">Customers sent by CPs from their partner login (<a class="lnk" href="${esc(cpPortalUrl())}" target="_blank" rel="noopener">partner page</a>). Assign one to a Team Lead – it becomes a Lead Case, and the CP sees its status. Give a CP a login from 🤝 CP calling → Approved CP → 🔑 Partner login.</div></div>
    ${f.st==="lg"?plLogins(cps,q):`<div class="card tw"><table class="mistab"><thead><tr><th>Lead</th><th>Customer</th><th>Property</th><th class="num">Agreement</th><th class="num">Loan</th><th>From CP</th><th>Remark</th><th>Case</th><th></th></tr></thead><tbody>
@@ -1097,6 +1104,7 @@ function plLogins(cps,q){const L=cps.filter(o=>!q||[o.id,o.name,o.firm,o.sm,o.ph
   <div class="small mute" style="margin-top:8px">A login is given only to approved CPs. Login page for CPs: <a class="lnk" href="${esc(cpPortalUrl())}" target="_blank" rel="noopener">${esc(cpPortalUrl().replace(/^https?:\/\//,""))}</a> · the CP logs in with the Login ID and password. Only Admin / CEO see this list.</div>`}
 function bindPl(){const f=view.plf;if(!f)return;
   document.querySelectorAll("[data-plst]").forEach(b=>b.onclick=()=>{f.st=b.dataset.plst;render()});
+  if($("#plCp"))$("#plCp").onchange=()=>{f.cp=$("#plCp").value;render()};if($("#plSm"))$("#plSm").onchange=()=>{f.sm=$("#plSm").value;render()};
   const q=$("#plQ");if(q)q.oninput=()=>{f.q=q.value;clearTimeout(bindPl.t);bindPl.t=setTimeout(render,250)};
   document.querySelectorAll("[data-plcase]").forEach(a=>a.onclick=e=>{e.preventDefault();const c=(S.cases||[]).find(x=>x.code===a.dataset.plcase);if(c&&typeof openCase==="function")openCase(c.code);else toast("Open Lead Cases and search "+a.dataset.plcase)});
   document.querySelectorAll("[data-plcl]").forEach(b=>b.onclick=async()=>{const o=S.pls.find(x=>x["Lead ID"]===b.dataset.plcl);if(!o)return;
