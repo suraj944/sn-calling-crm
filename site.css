@@ -307,3 +307,5 @@ footer .cp{margin-left:auto}
 @keyframes lsD4{0%,41%{fill:#d9dbd5}42%,52%{fill:#17181a}53%,100%{fill:#d9dbd5}}
 @keyframes lsD5{0%,52%{fill:#d9dbd5}53%,100%{fill:#FFD43B}}
 @media (prefers-reduced-motion:reduce){.loanScene *{animation:none!important}.ls-house,.ls-badge,.ls-stamp,.cap.k5{opacity:1!important;transform:none!important}.ls-house-ol,.ls-doc,.ls-coin,.cap:not(.k5){opacity:0!important}.d5{fill:#FFD43B}}
+/* computer: the website is shown a little smaller so more fits on the screen (Suraj, 9 Dec) */
+@media (min-width:900px){html{zoom:.8}}
