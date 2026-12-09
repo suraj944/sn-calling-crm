@@ -332,6 +332,27 @@ body.working .topbar{opacity:1}
 .proc{background:#fff;border-radius:14px;box-shadow:0 18px 50px rgba(0,0,0,.18);padding:18px 22px;display:flex;gap:14px;align-items:center;min-width:280px;max-width:420px}
 .proc b{font-size:15px}.spin.big{width:28px;height:28px;border-width:3px;color:var(--brand);flex:none}
 @keyframes fadein{from{opacity:0}to{opacity:1}}
+/* save window (9 Dec, Suraj: "professional type") – ring + 3 steps + bar, green tick when saved */
+.proc2{background:#fff;border-radius:18px;box-shadow:0 24px 60px rgba(15,23,42,.22);padding:26px 28px 18px;width:min(340px,calc(100vw - 32px));text-align:center;transform:translateY(6px) scale(.98);transition:transform .2s ease}
+.proc-bg.show .proc2{transform:none}
+.proc2 b#procT{display:block;font-size:16px;margin-bottom:2px}
+.pmk{position:relative;width:60px;height:60px;margin:0 auto 14px}
+.pmk>svg:first-child{width:60px;height:60px;animation:pspin 1s linear infinite;transform-origin:50% 50%}
+.pmk circle{fill:none;stroke-width:4}.pmk circle.t{stroke:#e8ecf5}.pmk circle.a{stroke:var(--brand);stroke-dasharray:52 200;stroke-linecap:round;transition:stroke .25s,stroke-dasharray .35s}
+.pmk .pic{position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px 0 0 -13px;color:var(--brand);transition:opacity .2s,transform .25s}
+.pmk .pic.up{animation:pbob 1.2s ease-in-out infinite}.pmk .pic.ok{opacity:0;transform:scale(.6);color:#16a34a}
+.psteps{list-style:none;margin:14px 0 0;padding:0;text-align:left;font-size:13px;color:var(--mute);display:grid;gap:7px}
+.psteps li{display:flex;align-items:center;gap:9px;transition:color .2s}
+.psteps li i{width:16px;height:16px;border-radius:50%;border:2px solid #d7dce6;flex:none;display:grid;place-items:center;font-style:normal;font-size:10px;font-weight:700;box-sizing:border-box}
+.psteps li.now{color:var(--ink);font-weight:600}.psteps li.now i{border-color:var(--brand);border-right-color:transparent;animation:pspin .8s linear infinite}
+.psteps li.dn{color:var(--ink)}.psteps li.dn i{background:#16a34a;border-color:#16a34a;color:#fff}.psteps li.dn i::after{content:"✓"}
+.pbar{height:3px;background:#eef1f6;border-radius:3px;overflow:hidden;margin-top:16px}.pbar i{display:block;height:100%;width:35%;background:var(--brand);border-radius:3px;animation:pbar 1.1s ease-in-out infinite}
+.proc2.done .pmk>svg:first-child{animation:none}.proc2.done circle.a{stroke:#16a34a;stroke-dasharray:200 0}
+.proc2.done .pic.up{opacity:0;animation:none}.proc2.done .pic.ok{opacity:1;transform:none}
+.proc2.done .pbar i{width:100%;background:#16a34a;animation:none;transition:width .25s}
+@keyframes pspin{to{transform:rotate(360deg)}}@keyframes pbob{0%,100%{transform:translateY(1px)}50%{transform:translateY(-2px)}}
+@keyframes pbar{0%{transform:translateX(-100%)}100%{transform:translateX(300%)}}
+@media (prefers-reduced-motion:reduce){.pmk>svg:first-child,.pmk .pic.up,.psteps li.now i,.pbar i{animation:none}}
 @media (prefers-reduced-motion:reduce){.topbar::before,.spin,#refresh.spinning .ri,.boot .bl,.skel div{animation:none}}
 .fub{display:inline-block;font-size:12px;font-weight:600;padding:2px 9px;border-radius:999px;white-space:nowrap}
 .fub.over{background:#fdecec;color:#c0392b}.fub.today{background:#fff4e0;color:#b26a00}.fub.later{background:#eef0f3;color:#3d4350}.fub.na{color:#9a5b00;background:#fff8ec;border:1px dashed #f0c27a}.fub.none{color:#8a919c;border:1px dashed #cfd4da}
@@ -569,7 +590,13 @@ body.sncol .tabs.vt .tab{justify-content:center;padding:9px 0;position:relative}
 </head>
 <body>
 <div class="topbar" aria-hidden="true"></div>
-<div class="proc-bg" id="proc" role="alertdialog" aria-live="assertive" aria-label="Please wait"><div class="proc"><span class="spin big"></span><div><b id="procT">Saving…</b><div class="small mute" id="procS">Please wait – saving</div></div></div></div>
+<div class="proc-bg" id="proc" role="alertdialog" aria-live="assertive" aria-label="Please wait"><div class="proc2" id="procBox">
+ <div class="pmk"><svg viewBox="0 0 60 60" aria-hidden="true"><circle class="t" cx="30" cy="30" r="26"/><circle class="a" cx="30" cy="30" r="26"/></svg>
+  <svg class="pic up" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 8.5a4 4 0 0 1-.5 7.97" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M12 20v-7m0 0-3 3m3-3 3 3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  <svg class="pic ok" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 12.5 4 4 8-9" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+ <b id="procT">Saving…</b><div class="small mute" id="procS">Please wait – saving</div>
+ <ol class="psteps" id="procL"><li><i></i>Checking the details</li><li><i></i>Saving securely</li><li><i></i>Updating your screen</li></ol>
+ <div class="pbar"><i></i></div></div></div>
 <header><div class="hwrap">
   <a class="logo" href="../" title="SN Financial Services home" style="text-decoration:none;color:inherit"><span class="mk brandmk" aria-hidden="true"></span><span class="lg-full"><b>SN Financial Services</b><small>Calling CRM</small></span><span class="lg-short">SN CRM</span></a>
   <div class="spacer"></div>
@@ -928,13 +955,37 @@ async function reload(){
   BUSY=false;SILENT=false;render();restoreUI(keepUI);
 }
 let WRITING=false,procT=null;
-function showProc(t){$("#procT").textContent=t||"Saving…";$("#procS").textContent="Please wait – saving";clearTimeout(procT);procT=setTimeout(()=>{$("#proc").classList.add("show");
-  procT=setTimeout(()=>{$("#procS").textContent="Still working – almost done…"},6000)},120)}
-function hideProc(){clearTimeout(procT);$("#proc").classList.remove("show")}
+let procOn=false,procT2=null;
+/* steps + "done" title follow what is being saved (Suraj, 9 Dec: same professional window for save, update, remove, delete, reset, lead form, disbursal, login, refresh) */
+const PROC_KINDS=[
+ [/log(ging)? ?in\b/i,["Checking your name and PIN","Opening your CRM securely","Loading your data"],"Welcome"],
+ [/refresh|latest|loading/i,["Connecting to the server","Getting the latest data","Updating your screen"],"Up to date"],
+ [/remov|delet/i,["Checking the details","Removing safely – a copy is kept","Updating your screen"],"Removed"],
+ [/cancel/i,["Checking the details","Cancelling","Updating your screen"],"Cancelled"],
+ [/pin|password|login (ready|stopped)/i,["Checking the details","Saving securely","Updating your screen"],"Updated"],
+ [/assign|transfer|moving|sharing|send/i,["Checking the details","Moving to the right person","Updating your screen"],"Done"],
+ [/import/i,["Checking the list","Adding the contacts","Updating your screen"],"Imported"],
+ [/lead|case/i,["Checking the lead details","Saving the lead case","Updating your screen"],"Saved"],
+ [/call/i,["Checking the call details","Saving the call","Updating your screen"],"Saved"],
+ [/disburs|payout|accounts|\bmis\b|link/i,["Checking the amounts and dates","Saving the disbursal entry","Updating your screen"],"Saved"],
+ [/meeting|connector|permission/i,["Checking the details","Saving securely","Updating your screen"],"Saved"],
+ [/./,["Checking the details","Saving securely","Updating your screen"],"Saved"]];
+let procKind=PROC_KINDS[PROC_KINDS.length-1];
+function procStep(i){[...$("#procL").children].forEach((li,k)=>{li.className=k<i?"dn":k===i?"now":""})}
+function showProc(t,sub){
+  if(t==="Updating…"&&procOn){clearTimeout(procT2);procStep(2);return}      // second half of the same save (lead form / call): keep the window going
+  procKind=PROC_KINDS.find(k=>k[0].test(t||""))||PROC_KINDS[PROC_KINDS.length-1];
+  $("#procL").innerHTML=procKind[1].map(x=>`<li><i></i>${esc(x)}</li>`).join("");
+  $("#procT").textContent=t||"Saving…";$("#procS").textContent=sub||"Please wait – this takes a moment";$("#procBox").classList.remove("done");procStep(0);procOn=false;
+  clearTimeout(procT);clearTimeout(procT2);procT2=setTimeout(()=>procStep(1),350);
+  procT=setTimeout(()=>{procOn=true;$("#proc").classList.add("show");procT=setTimeout(()=>{$("#procS").textContent="Still working – almost done…"},6000)},120)}
+/* saved: green tick for a moment (only when the window was showing) */
+async function procDone(msg){clearTimeout(procT);clearTimeout(procT2);if(!procOn)return;procStep(3);$("#procBox").classList.add("done");$("#procT").textContent=procKind[2];$("#procS").textContent=msg||"All done";await new Promise(r=>setTimeout(r,650))}
+function hideProc(){clearTimeout(procT);clearTimeout(procT2);procOn=false;$("#proc").classList.remove("show");$("#procBox").classList.remove("done")}
 async function write(fn,okMsg,busyMsg){
   if(BUSY&&!SILENT){toast("Please wait – still saving…");return false}
   SILENT=false;WRITING=true;BUSY=true;setSync();showProc(busyMsg);Script._fresh=null;Script.inWrite=true;
-  try{await fn(API());Script.inWrite=false;if(MODE==="live"){await LIVE.load();toast(okMsg+" · saved ✓")}else{await Demo.load();toast(okMsg+" (demo – not saved)")}BUSY=false;WRITING=false;hideProc();render();return true}
+  try{await fn(API());Script.inWrite=false;clearTimeout(procT2);procStep(2);if(MODE==="live"){await LIVE.load();await procDone(okMsg);toast(okMsg+" · saved ✓")}else{await Demo.load();toast(okMsg+" (demo – not saved)")}BUSY=false;WRITING=false;hideProc();render();return true}
   catch(e){Script.inWrite=false;Script._fresh=null;BUSY=false;WRITING=false;hideProc();setSync();if(e&&e.auth){showLogin(e.message);return false}
     toast("Not saved: "+explain(e).slice(0,140));if(MODE==="live")reload();return false}
 }
@@ -955,7 +1006,7 @@ function setSync(){
   if($("#logout"))$("#logout").onclick=async()=>{await Script.logout();view={...view,who:"admin",tab:"today",ctab:"",sel:new Set()};showLogin()};
   if($("#chPin"))$("#chPin").onclick=openChangePin;
 }
-$("#refresh").onclick=()=>{if(!BUSY&&MODE!=="login")reload()};
+$("#refresh").onclick=async()=>{if(BUSY||MODE==="login")return;const t0=Date.now();showProc("Loading the latest data…");await reload();if(MODE==="live"){procStep(2);await procDone("Everything is up to date")}hideProc()};
 setInterval(()=>{const a=document.activeElement,typing=a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&a.type!=="search";
   if(MODE==="live"&&!BUSY&&!typing&&document.visibilityState==="visible"&&!$("#mbg").classList.contains("show")){SILENT=true;reload()}},60000);
 
@@ -974,9 +1025,9 @@ function showLogin(err){
    <p class="small mute" style="text-align:center;margin:14px 0 0">Forgot your PIN? Ask your manager to reset it.</p></div>`;
   const id=$("#lgId");id.focus();
   $("#lg").onsubmit=async e=>{e.preventDefault();const l=id.value.trim(),p=$("#lgPin").value.trim();if(!l||!p)return;
-    const b=$("#lgBtn");b.disabled=true;b.innerHTML=`<span class="spin"></span> Logging in…`;
-    try{await Script.login(l,p);MODE="loading";view.who=ME.id;view.tab=isLead()?"today":"my";view.ctab="";if(isLead())view.who="admin";render();await reload();if(MODE==="live")toast("Welcome, "+ME.name.split(" ")[0])}
-    catch(x){b.disabled=false;b.textContent="Log in";$("#lgErr").textContent=x.auth||/wrong|too many|enter|name/i.test(x.message)?x.message:explain(x)}};
+    const b=$("#lgBtn");b.disabled=true;b.innerHTML=`<span class="spin"></span> Logging in…`;showProc("Logging in…","Please wait – checking securely");
+    try{await Script.login(l,p);hideProc();MODE="loading";view.who=ME.id;view.tab=isLead()?"today":"my";view.ctab="";if(isLead())view.who="admin";render();await reload();if(MODE==="live")toast("Welcome, "+ME.name.split(" ")[0])}
+    catch(x){hideProc();b.disabled=false;b.textContent="Log in";$("#lgErr").textContent=x.auth||/wrong|too many|enter|name/i.test(x.message)?x.message:explain(x)}};
 }
 
 /* ================= RENDER ================= */
@@ -3160,7 +3211,7 @@ function openAcc(o,c,pre,vw){if(!canAcc()&&!vw)return toast("Only Admin or the a
     const badP=["fn","fg","cp"].find(k=>val(k)&&!(parseFloat(val(k))>=0&&parseFloat(val(k))<=100));if(badP){I(badP).classList.add("need");I(badP).focus();return toast("Percent should be like 0.65")}
     if(p("fn")>.05||p("fg")>.05){if(!await askOk({title:"Check the SN fee %",body:`SN fee is <b>${val("fn")||val("fg")}%</b> – usual is under 2%. Type <b>0.65</b> for 0.65%.`,ok:"It is correct"}))return}
     const e={};AE_ALL.forEach(([k,h,t])=>{let x=val(k);if(edit&&t==="date"&&x===String(v[k]==null?"":v[k]))return;if(t==="date")x=x?ymd(dpParse(x)):"";if(t==="amt")x=x.replace(/[,\s₹]/g,"");e[h]=x});if(e["Lead Code"]!=null)e["Lead Code"]=e["Lead Code"].toUpperCase().replace(/^(\d+)$/,"SNFS-$1");
-    const done=btnBusy($("#aeSave"),"Saving…");const ok=await write(api=>api.saveMis(edit?o._rn:null,edit?o.sr:null,e),(edit?"Saved – Sr "+o.sr:"Accounts entry added")+" · "+e["Customer Name"],"Saving…");
+    const done=btnBusy($("#aeSave"),"Saving…");const ok=await write(api=>api.saveMis(edit?o._rn:null,edit?o.sr:null,e),(edit?"Saved – Sr "+o.sr:"Accounts entry added")+" · "+e["Customer Name"],"Saving disbursal…");
     if(ok)close();else done()};
   if($("#aeDel"))$("#aeDel").onclick=()=>misRemove(o,close)}
 
@@ -3552,7 +3603,7 @@ function openPayReg(i,edit){const o=prRows().find(x=>x._i===+i);if(!o)return;con
   /* linking also needs Edit details + a confirmation (Suraj, 1 Dec) */
   const save=async(code,btn,msg)=>{const c=code&&code!=="-"?CASES().find(x=>x.code===code):null;
     if(!await askOk({title:code==="-"?"Mark as not in CRM?":code?"Link to "+code+"?":"Remove the link?",ok:code?"Yes, save":"Yes, remove",body:`Payout: <b>Sr ${esc(o.sr)} · ${esc(o.cust)}</b>${c?`<br>Lead case: <b>${esc(c.code)} · ${esc(c["Customer Name"])}</b> <span class="small mute">${esc(c["SM Name"]||"")}</span>`:""}<div class="small mute" style="margin-top:8px">Saved in the CRM Lead Code column of the Payout Register.</div>`}))return;
-    const done=btnBusy(btn,"Saving…");const ok=await write(api=>api.linkPayout(o._rn,o.sr,o.cust,code),msg,"Saving…");if(ok)openPayReg(o._i,true);else done()};
+    const done=btnBusy(btn,"Saving…");const ok=await write(api=>api.linkPayout(o._rn,o.sr,o.cust,code),msg,"Linking payout…");if(ok)openPayReg(o._i,true);else done()};
   document.querySelectorAll("[data-prlink]").forEach(b=>b.onclick=()=>save(b.dataset.prlink,b,b.dataset.prlink==="-"?"Marked: not in CRM":b.dataset.prlink?"Linked to "+b.dataset.prlink:"Link removed"));
   const ti=$("#prCode"),tb=$("#prCodeGo");if(tb)tb.onclick=()=>{const v=ti.value.trim().toUpperCase().replace(/^(\d+)$/,"SNFS-$1");if(!/^SNFS-\d+$/.test(v))return toast("Type a lead code like SNFS-115");if(!CASES().some(c=>c.code===v))return toast(v+" is not in Lead Cases");save(v,tb,"Linked to "+v)};
   if(edit){const ins=[...document.querySelectorAll("[data-pe]")],get=k=>ins.find(x=>x.dataset.k===k),fmt=n=>Math.round(n).toLocaleString("en-IN");
@@ -3567,7 +3618,7 @@ function openPayReg(i,edit){const o=prRows().find(x=>x._i===+i);if(!o)return;con
     $("#peSave").onclick=async()=>{const c=changed();if(!c.length)return toast("Nothing changed");const ch={};c.forEach(x=>ch[x.dataset.pe]=x.value.trim());
       const nm=x=>x.dataset.k==="rem"?"Payment status":shortLab(x.dataset.pe);
       if(!await askOk({title:"Save "+c.length+" change"+(c.length===1?"":"s")+"?",ok:"Yes, save",body:`<div class="small mute" style="margin-bottom:8px">Sr ${esc(o.sr)} · ${esc(o.cust)}</div><div class="prchgs">${c.map(x=>`<div class="prchg"><span>${esc(nm(x))}</span><s>${esc(x.dataset.orig.trim()||"—")}</s><i>→</i><b>${esc(x.value.trim()||"—")}</b></div>`).join("")}</div>`}))return;
-      const done=btnBusy($("#peSave"),"Saving…");const ok=await write(api=>api.savePayout(o._rn,o.sr,o.cust,ch),"Saved – "+c.length+" change"+(c.length===1?"":"s")+" in the Payout Register","Saving…");
+      const done=btnBusy($("#peSave"),"Saving…");const ok=await write(api=>api.savePayout(o._rn,o.sr,o.cust,ch),"Saved – "+c.length+" change"+(c.length===1?"":"s")+" in the Payout Register","Saving payout…");
       if(!ok)return done();const again=prRows().find(x=>x.sr===o.sr&&x.cust===(ch[lab("cust")]||o.cust));again?openPayReg(again._i):close()};
     return}
 }
@@ -4305,8 +4356,8 @@ function openNewCase(pre){
     if(!await askOk({title:"Submit this lead?",ok:"Yes, submit",body:nfSummary(o,full,who)})){$("#mbg").classList.add("show");return}
     $("#mbg").classList.add("show");const b=$("#nfGo");b.disabled=true;b.innerHTML='<span class="spin"></span> Submitting…';
     const fin=()=>{b.disabled=false;b.textContent="Submit lead"};
-    let r;showProc("Submitting lead…");try{r=await API().newCase(o,false,to)}catch(e){hideProc();fin();if(e&&e.auth)return showLogin(e.message);return toast("Not saved: "+explain(e).slice(0,140))}hideProc();
-    if(r&&r.duplicate){const go=await dupAsk(r.duplicate);$("#mbg").classList.add("show");if(!go)return fin();
+    let r;showProc("Submitting lead…");try{r=await API().newCase(o,false,to)}catch(e){hideProc();fin();if(e&&e.auth)return showLogin(e.message);return toast("Not saved: "+explain(e).slice(0,140))}
+    if(r&&r.duplicate){hideProc();const go=await dupAsk(r.duplicate);$("#mbg").classList.add("show");if(!go)return fin();
       if(await write(api=>api.newCase(o,true,to).then(x=>{r=x}),"Lead submitted","Submitting lead…")){view.nf={};$("#mbg").classList.remove("show");toast("Case "+r.code+" created"+(r.to?" and sent to "+r.to:""));after(r.code)}else fin();return}
     if(await write(async()=>{},"Case "+r.code+" created"+(r.to?" and sent to "+r.to:""),"Updating…")){view.nf={};$("#mbg").classList.remove("show");after(r&&r.code)}else fin()};
 }
@@ -4389,8 +4440,8 @@ function openLead(id,fromCall){
       if(!await askOk({title:"Save the call and "+(who?"send":"open")+" the case?",ok:who?"Yes, send case":"Yes, open case",body:nfSummary(o,fullF,who)})){$("#mbg").classList.add("show");return}
       $("#mbg").classList.add("show");const btn=$("#ms"),lbl=btn.textContent;btn.disabled=true;btn.innerHTML=`<span class="spin"></span> Saving…`;const fin=()=>{btn.disabled=false;btn.textContent=lbl};
       const rem=$("#rem").value.trim();let r;showProc("Saving call and opening the case…");
-      try{r=await API().logCall(l.id,"int",rem,null,null,o,false)}catch(e){hideProc();fin();if(e&&e.auth)return showLogin(e.message);return toast("Not saved: "+explain(e).slice(0,140))}hideProc();
-      if(r&&r.duplicate){const go=await dupAsk(r.duplicate);$("#mbg").classList.add("show");if(!go)return fin();
+      try{r=await API().logCall(l.id,"int",rem,null,null,o,false)}catch(e){hideProc();fin();if(e&&e.auth)return showLogin(e.message);return toast("Not saved: "+explain(e).slice(0,140))}
+      if(r&&r.duplicate){hideProc();const go=await dupAsk(r.duplicate);$("#mbg").classList.add("show");if(!go)return fin();
         if(await write(api=>api.logCall(l.id,"int",rem,null,null,o,true).then(x=>{r=x}),"Call saved","Saving call and opening the case…")){close();toast("Call saved · case "+r.code+(r.to?" sent to "+r.to:" opened"))}else fin();return}
       if(await write(async()=>{},"Call saved · case "+(r&&r.code||"")+(r&&r.to?" sent to "+r.to:" opened"),"Updating…"))close();else fin();return}
     if(M.out==="int"&&!caseOf(l.id)&&S.srv2){const tl=tlOf(l.assignedTo);
