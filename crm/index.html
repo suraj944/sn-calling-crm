@@ -575,7 +575,7 @@ body.sncol .tabs.vt .tab{justify-content:center;padding:9px 0;position:relative}
   <div class="spacer"></div>
   <div class="sync"><span class="dot" id="dot"></span><span id="syncTxt">Connecting…</span></div>
   <button class="btn sm" id="cfgBtn" style="display:none">⚙ Settings</button>
-  <button class="btn sm" id="refresh" title="Reload from Google Sheet" aria-label="Refresh"><span class="ri">⟳</span><span class="rt"> Refresh</span></button>
+  <button class="btn sm" id="refresh" title="Reload the latest data" aria-label="Refresh"><span class="ri">⟳</span><span class="rt"> Refresh</span></button>
   <button class="btn sm" id="menuBtn" aria-label="Menu" aria-expanded="false" aria-controls="hmenu">☰</button>
   <div class="hmenu" id="hmenu">
   <a class="btn sm" id="openSheet" style="display:none" href="#" target="_blank" rel="noopener">Open sheet ↗</a>
@@ -601,7 +601,7 @@ const SHEET_ID="1Aw73vwzpFFdyT08j8BZ4klGE7uamFJwpew7kBCSHLrU";
 const SHEET_URL_DEFAULT="https://docs.google.com/spreadsheets/d/"+SHEET_ID+"/edit";
 const SRV="Google Sheets";
 // Apps Script Web app URL for this team's sheet. Logins are checked by the Apps Script; no secrets live in this file.
-const BUILTIN_API="https://script.google.com/macros/s/AKfycbz9UyLJzPbROL9kSAAmw0R5uG1qQorrEOr24IMOioQVXcIuIBjir9L90cCasmMoGxGn/exec";
+const BUILTIN_API="https://2i2zboxbue.c40.airoapp.ai/exec";
 const ROLES=["Admin","CEO","Manager","Team Lead","Sales Manager","SM - Field work","Telecaller Executive"];
 /* Any other text in the Role column is a designation Admin typed (works like a Telecaller until given Permissions) */
 const roleOf=raw=>{const v=String(raw||"").trim();if(!v||/^employee$/i.test(v))return "Telecaller Executive";return ROLES.find(x=>x.toLowerCase()===v.toLowerCase())||v};
@@ -897,7 +897,7 @@ let bootT=null;
 function showBoot(){if($("#bootBox"))return;const steps=["Checking your login…","Loading contacts and calls…","Loading lead cases…","Getting your team ready…","Almost there…"];
   $("#app").innerHTML=`<div class="boot" id="bootBox" role="status" aria-live="polite"><div class="bl brandmk"></div><h2>${ME?"Welcome, "+esc(ME.name.split(" ")[0]):"SN Calling CRM"}</h2>
    <div class="bt" id="bootTxt">${steps[0]}</div><div class="bar"><i id="bootBar" style="width:8%"></i></div>
-   <div class="slow" id="bootSlow">Google Sheets is a bit slow right now – please keep this page open.</div>
+   <div class="slow" id="bootSlow">The server is a bit slow right now – please keep this page open.</div>
    <div class="skel">${"<div></div>".repeat(6)}</div></div>`;
   let i=0,t0=Date.now();clearInterval(bootT);bootT=setInterval(()=>{if(!$("#bootBox")){clearInterval(bootT);return}
     i=Math.min(i+1,steps.length-1);$("#bootTxt").textContent=steps[i];$("#bootBar").style.width=Math.min(92,8+i*21)+"%";
