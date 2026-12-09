@@ -19,7 +19,7 @@
  *   - People log in with their NAME + PIN. Names must be unique (case doesn't matter).
  *   - Role: Admin, Manager, Team Lead, Sales Manager or Telecaller Executive (see the Roles tab).
  *     Old "Employee" values are treated as Telecaller Executive.
- *   - PIN: exactly 4 digits. Type it in the PIN column for a new person OR to reset someone's PIN –
+ *   - PIN: 6–12 letters + numbers (11.51; old 4-digit PINs still work). Type it in the PIN column for a new person OR to reset someone's PIN –
  *     a PIN typed here always wins over the old one. The PIN stays visible here (only Admin opens the sheet from the CRM).
  * LoginLog tab: every login attempt (time, name entered, result).
  * Website enquiries (home page callback form) are added to the Calling List as new, unassigned contacts.
@@ -466,7 +466,7 @@ function removeConnector_(me, id) {
 function login_(login, pin) {
   login = String(login || "").trim(); pin = String(pin || "").trim();
   if (!login || !pin) throw new Error("Enter your name and PIN");
-  if (!/^\d{4}$/.test(pin)) throw new Error("PIN must be exactly 4 digits");
+  if (!/^[A-Za-z0-9]{4,12}$/.test(pin)) throw new Error("Wrong name or PIN");   // 11.51: PINs can mix letters + numbers (old 4-digit PINs still work)
   const cache = CacheService.getScriptCache(), fk = "fail:" + norm_(login);
   const fails = Number(cache.get(fk) || 0);
   if (fails >= MAX_FAILS) { audit_(login, null, "Locked (too many attempts)"); throw new Error("Too many wrong attempts. Try again in " + LOCK_MIN + " minutes."); }
@@ -1793,7 +1793,7 @@ function tlName_(tlId, role) {
   return t.name;
 }
 const pub_ = e => ({ id: e.id, name: e.name, role: e.role, phone: e.phone, perms: [...perms_(e)] });
-function checkPin_(p) { if (!/^\d{4}$/.test(String(p || "").trim())) throw new Error("PIN must be exactly 4 digits"); }
+function checkPin_(p) { if (!/^(?=.*[A-Za-z])(?=.*\d)[A-Za-z0-9]{6,12}$/.test(String(p || "").trim())) throw new Error("PIN must be 6–12 characters with letters and numbers, e.g. Sana45"); }   // 11.51 (Suraj, 9 Dec)
 function checkName_(n, selfId) {
   n = String(n || "").trim();
   if (n.length < 2) throw new Error("Enter a name (it's used to log in)");

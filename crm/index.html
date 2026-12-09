@@ -564,6 +564,7 @@ body.sncol .tabs.vt .sng{font-size:0;padding:8px 0 4px;margin:4px 8px 0;border-t
 body.sncol .tabs.vt .tab{justify-content:center;padding:9px 0;position:relative}body.sncol .tabs.vt .tab em{position:absolute;top:2px;right:2px;margin:0;padding:0 5px;font-size:9.5px;line-height:15px}
 .tabs.vt .snlogo b{display:block;font-size:13px;line-height:1.2;white-space:nowrap}.tabs.vt .snlogo small{display:block;color:#7d8494;font-size:11.5px}}
 .missum tr.msk{cursor:pointer}.missum tr.msk:hover td{background:#f5f8ff}.missum tr.msk.on td{background:#eef3ff}
+.pinhint{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 2px;font-size:12px}.pinhint span{padding:2px 8px;border-radius:99px;background:#f1f3f6;color:#6b7280}.pinhint span::before{content:"○ "}.pinhint span.ok{background:#e7f6ec;color:#167a3e}.pinhint span.ok::before{content:"✓ "}
 </style>
 </head>
 <body>
@@ -967,7 +968,7 @@ function showLogin(err){
    <div style="font-weight:700;font-size:16px;letter-spacing:-.01em">SN Financial Services</div><div class="small mute" style="margin-bottom:14px">Calling CRM</div>
    <h3 style="font-size:18px;margin-bottom:4px">Log in</h3><p class="small mute" style="margin:0 0 8px">Use your name and PIN.</p></div>
    <form id="lg"><label class="f">Your name</label><input id="lgId" autocomplete="username" autocapitalize="words" placeholder="e.g. Rahul Sharma" style="width:100%">
-   <label class="f">PIN</label><input id="lgPin" type="password" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" title="4-digit PIN" autocomplete="current-password" placeholder="Your PIN" style="width:100%">
+   <label class="f">PIN</label><input id="lgPin" type="password" maxlength="12" autocapitalize="off" autocorrect="off" spellcheck="false" title="Your PIN" autocomplete="current-password" placeholder="Your PIN" style="width:100%">
    <div id="lgErr" class="small" style="color:var(--red);margin-top:8px;min-height:1em">${err&&!/please log in/i.test(err)?esc(err):""}</div>
    <button class="btn pri" id="lgBtn" style="width:100%;justify-content:center;margin-top:6px">Log in</button></form>
    <p class="small mute" style="text-align:center;margin:14px 0 0">Forgot your PIN? Ask your manager to reset it.</p></div>`;
@@ -2165,7 +2166,7 @@ function aTeam(){
    <select id="eRole">${roleOpts(roleDefault())}</select>
    <input id="eRoleC" placeholder="Designation, e.g. Operations Executive" maxlength="40" style="display:none;flex:2;min-width:200px">
    <select id="eTl" title="Team Lead"><option value="">No Team Lead</option>${teamLeads().map(t=>`<option value="${esc(t.id)}">Team: ${esc(t.name)}</option>`).join("")}</select>
-   <input id="ePin" inputmode="numeric" maxlength="4" placeholder="First PIN (4 digits)" style="flex:1;min-width:140px">
+   <input id="ePin" maxlength="12" autocapitalize="off" spellcheck="false" placeholder="First PIN – letters + numbers, e.g. Sana45" style="flex:1;min-width:220px">
    <button class="btn pri" id="addEmp">Add</button></div>
    <p class="small mute" style="margin:8px 0 0">They log in with this <b>name</b> and PIN (names must be unique), and can change the PIN later. Pick a <b>Team Lead</b> for telecallers – each Team Lead sees and assigns only their own team. Admin and Manager see everyone.</p></div>`:"";
   if(ME&&ME.role==="Admin"&&S.hiddenRoles)h+=rolesCard();
@@ -2196,8 +2197,13 @@ function aLogs(){
 function distributePlan(ids){const E=callers().length?callers():S.employees;const plan={};if(!E.length)return plan;
   const load=Object.fromEntries(E.map(e=>[e.id,S.leads.filter(l=>l.assignedTo===e.id).length]));
   ids.forEach(id=>{const e=E.reduce((a,b)=>load[a.id]<=load[b.id]?a:b);(plan[e.id]=plan[e.id]||[]).push(id);load[e.id]++});return plan}
-const validPin=p=>/^\d{4}$/.test(p);
-document.addEventListener("input",e=>{const t=e.target;if(t&&/^(lgPin|ePin|fPin|fO|fN1|fN2)$/.test(t.id)){const v=t.value.replace(/\D/g,"").slice(0,4);if(v!==t.value)t.value=v}});
+/* 9 Dec (Suraj): PIN = letters + numbers mixed, 6–12 characters (e.g. Sana45). Old 4-digit PINs still log in until changed. Capital / small letters must match. */
+const validPin=p=>/^(?=.*[A-Za-z])(?=.*\d)[A-Za-z0-9]{6,12}$/.test(p);
+const PIN_RULE="PIN must be 6–12 characters with letters and numbers, e.g. Sana45";
+const pinHintHtml=id=>`<div class="pinhint" data-for="${id}"><span data-r="len">6–12 characters</span><span data-r="let">a letter</span><span data-r="num">a number</span></div>`;
+document.addEventListener("input",e=>{const t=e.target;if(!t||!/^(lgPin|ePin|fPin|fO|fN1|fN2)$/.test(t.id))return;
+  const v=t.value.replace(/[^A-Za-z0-9]/g,"").slice(0,12);if(v!==t.value)t.value=v;
+  const h=document.querySelector(`.pinhint[data-for="${t.id}"]`);if(h){const ok={len:v.length>=6&&v.length<=12,let:/[A-Za-z]/.test(v),num:/\d/.test(v)};h.querySelectorAll("[data-r]").forEach(x=>x.classList.toggle("ok",ok[x.dataset.r]))}});
 const normName=s=>String(s||"").trim().toLowerCase().replace(/\s+/g," ");
 function bindAdmin(){
   const on=(s,ev,fn)=>{const el=$(s);if(el)el[ev]=fn};
@@ -2253,7 +2259,7 @@ function bindAdmin(){
   document.querySelectorAll("[data-roleshow]").forEach(b=>b.onclick=()=>write(api=>api.setRoleHidden(b.dataset.roleshow,false),"Back in the list – "+b.dataset.roleshow,"Saving…"));
   on("#addEmp","onclick",async()=>{const n=$("#eName").value.trim(),ph=$("#ePhone").value.trim(),pin=$("#ePin").value.trim(),role=pickedRole("eRole","eRoleC"),tl=$("#eTl").value;
     if(role.length<2)return toast("Type the designation (at least 2 letters)");
-    if(n.length<2)return toast("Enter a name – it's used to log in");if(ph&&ph.replace(/\D/g,"").length<10)return toast("Mobile must be 10 digits (or leave it empty)");if(!validPin(pin))return toast("First PIN must be 4 digits");
+    if(n.length<2)return toast("Enter a name – it's used to log in");if(ph&&ph.replace(/\D/g,"").length<10)return toast("Mobile must be 10 digits (or leave it empty)");if(!validPin(pin))return toast("First "+PIN_RULE);
     if(S.employees.some(e=>normName(e.name)===normName(n)))return toast("Someone is already called "+n+" – add a surname or initial");
     await write(api=>api.addEmp({name:n,phone:ph,role,pin,tl:role==="Team Lead"?"":tl}),`${n} added as ${role}`+(tl&&role!=="Team Lead"?` in ${empName(tl)}'s team`:""),"Adding "+n+"…")});
   document.querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>openEditEmp(b.dataset.edit));
@@ -2316,16 +2322,16 @@ function openEditEmp(id){const e=emp(id);if(!e)return;const self=ME&&e.id===ME.i
     if(!await askOk({title:"Save changes for "+e.name+"?",ok:"Yes, save",body:`Name: <b>${esc(name)}</b> · Role: <b>${esc(role)}</b>${tl?` · Team Lead: <b>${esc(empName(tl))}</b>`:""}`}))return "";
     return await write(api=>api.updateEmp({id,name,phone,role,tl}),"Saved","Saving "+name+"…")?true:"Not saved – see the message at the bottom"});bindRolePick("fR","fRC")}
 function openResetPin(id){const e=emp(id);if(!e)return;
-  formModal("Reset PIN – "+esc(e.name),`<p class="small mute" style="margin-top:0">Set a new 4-digit PIN and tell ${esc(e.name.split(" ")[0])}. Their old PIN stops working, they're logged out of other devices, and the new PIN shows in the sheet's PIN column.</p>
-   <label class="f">New PIN (4 digits)</label><input id="fPin" inputmode="numeric" maxlength="4" style="width:100%">`,"Set PIN",async()=>{
-    const pin=$("#fPin").value.trim();if(!validPin(pin))return "PIN must be 4 digits";
+  formModal("Reset PIN – "+esc(e.name),`<p class="small mute" style="margin-top:0">Set a new PIN (letters + numbers) and tell ${esc(e.name.split(" ")[0])}. Their old PIN stops working, they're logged out of other devices, and the new PIN shows in the sheet's PIN column.</p>
+   <label class="f">New PIN</label><input id="fPin" maxlength="12" autocapitalize="off" spellcheck="false" placeholder="e.g. Sana45" style="width:100%">${pinHintHtml("fPin")}`,"Set PIN",async()=>{
+    const pin=$("#fPin").value.trim();if(!validPin(pin))return PIN_RULE;
     if(!await askOk({title:"Change "+e.name+"'s PIN?",ok:"Yes, change PIN",body:`The old PIN stops working and ${esc(e.name.split(" ")[0])} is logged out of other devices.`}))return "";
     return await write(api=>api.resetPin(id,pin),"PIN updated for "+e.name,"Changing PIN…")?true:"Not saved"})}
 function openChangePin(){
-  formModal("Change my PIN",`<label class="f">Current PIN</label><input id="fO" type="password" inputmode="numeric" maxlength="4" style="width:100%">
-   <label class="f">New PIN (4 digits)</label><input id="fN1" type="password" inputmode="numeric" maxlength="4" style="width:100%">
-   <label class="f">Repeat new PIN</label><input id="fN2" type="password" inputmode="numeric" maxlength="4" style="width:100%">`,"Change PIN",async()=>{
-    const o=$("#fO").value.trim(),n=$("#fN1").value.trim();if(!validPin(n))return "PIN must be 4 digits";if(n!==$("#fN2").value.trim())return "New PINs don't match";
+  formModal("Change my PIN",`<label class="f">Current PIN</label><input id="fO" type="password" maxlength="12" autocapitalize="off" style="width:100%">
+   <label class="f">New PIN</label><input id="fN1" type="password" maxlength="12" autocapitalize="off" placeholder="e.g. Sana45" style="width:100%">${pinHintHtml("fN1")}
+   <label class="f">Repeat new PIN</label><input id="fN2" type="password" maxlength="12" autocapitalize="off" style="width:100%">`,"Change PIN",async()=>{
+    const o=$("#fO").value.trim(),n=$("#fN1").value.trim();if(!validPin(n))return PIN_RULE;if(n!==$("#fN2").value.trim())return "New PINs don't match";
     try{await Script.changePin(o,n);toast("PIN changed ✓");return true}catch(e){if(e.auth){showLogin(e.message);return true}return e.message}})}
 
 /* ---------- CONNECTORS: connectors met by each SM (sheet tab "Connectors") ---------- */
