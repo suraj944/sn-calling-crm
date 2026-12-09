@@ -960,6 +960,7 @@ setInterval(()=>{const a=document.activeElement,typing=a&&/^(INPUT|TEXTAREA|SELE
 
 /* ================= LOGIN ================= */
 function showLogin(err){
+  document.body.classList.remove("snside","sncol");   /* 9 Dec: after Log out / session end the login page must not keep the side-menu space */
   MODE="login";ME=null;demoReason="";S={employees:[],allEmps:[],leads:[]};setSync();
   $("#app").innerHTML=`<div class="card pad" style="max-width:380px;margin:40px auto">
    <div style="text-align:center"><div class="brandmk" style="width:34px;height:55px;margin:0 auto 10px" aria-hidden="true"></div>
