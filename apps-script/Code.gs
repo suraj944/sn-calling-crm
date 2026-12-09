@@ -167,6 +167,7 @@ function act_(me, b) {
         case "linkPayout": return linkPayout_(me, b.row, b.sr, b.cust, b.code);   // 11.29
         case "savePayout": return savePayout_(me, b.row, b.sr, b.cust, b.ch);      // 11.30
         case "saveMis":    return saveMis_(me, b);                                // 11.39: accounts entry (Admin / accounts team)
+        case "delMis":     return delMis_(me, b.row, b.sr, b.cust);               // 11.50: Admin removes a disbursal case (copy kept in "Removed MIS")
         case "removeLogs": if (me.role !== "Admin") throw new Error("Only Admin can remove call logs"); return removeLogs_(me, b.ids || []);
         case "transferCase": return transferCase_(me, b.code, b.to, b.note);
         case "transferCases": return transferCases_(me, b.codes || [], b.to);   // Admin (caseTransfer) or the SM who filled the case, while it's still with them
@@ -1316,7 +1317,7 @@ function misData_(me) {
 const MIS_HDR = ["Sr No", "Lead Date", "Customer Name", "SM Name", "Caller", "Loan Type", "Connector Name", "Firm Name", "Connector Contact",
   "DSA", "Bank", "Loan Amount Asked", "Status", "Payout Type", "Sanction Amt", "SN Fee Net %", "SN Fee Gross %", "Connector %",
   "1st Disb Amt", "1st Disb Date", "2nd Disb Amt", "2nd Disb Date", "3rd Disb Amt", "3rd Disb Date", "4th Disb Amt", "4th Disb Date", "Remarks",
-  "Lead Code", "Payout Received Amt", "Payout Received Date", "Payout UTR / Ref", "Connector Paid Amt", "Connector Paid Date", "Entered by", "Last updated", "GST 18%", "TDS 2%"];   // 11.40: GST / TDS ticks (optional)
+  "Lead Code", "Payout Received Amt", "Payout Received Date", "Payout UTR / Ref", "Connector Paid Amt", "Connector Paid Date", "Entered by", "Last updated", "GST 18%", "TDS 2%", "Expected Payment Date"];   // 11.40: GST / TDS ticks (optional) · 11.50: when the next payment is expected
 const MIS_NUM = ["Loan Amount Asked", "Sanction Amt", "1st Disb Amt", "2nd Disb Amt", "3rd Disb Amt", "4th Disb Amt", "Payout Received Amt", "Connector Paid Amt"];
 const MIS_PCT = ["SN Fee Net %", "SN Fee Gross %", "Connector %"], MIS_YES = ["GST 18%", "TDS 2%"];
 const misKey_ = h => String(h).toLowerCase().replace(/[^a-z0-9%]/g, "");
@@ -1344,7 +1345,7 @@ function saveMis_(me, b) {
   const pct_ = (h, v) => { const s = String(v == null ? "" : v).replace(/[%\s]/g, ""); if (!s) return ""; const n = Number(s); if (!(n >= 0 && n <= 100)) throw new Error(h + " should be a percent, e.g. 0.65"); return Math.round(n * 1e6) / 1e8; };   // 0.65 (%) → 0.0065 like the sheet
   const date_ = (h, v) => { const s = String(v == null ? "" : v).trim(); if (!s) return ""; const m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/); const d = m && new Date(+m[1], +m[2] - 1, +m[3]);
     if (!d || isNaN(d) || d.getFullYear() < 2015) throw new Error(h + " should be a date");
-    if (Utilities.formatDate(d, "Asia/Kolkata", "yyyy-MM-dd") > Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd")) throw new Error(h + " can't be a future date");   // 11.40
+    if (h !== "Expected Payment Date" && Utilities.formatDate(d, "Asia/Kolkata", "yyyy-MM-dd") > Utilities.formatDate(new Date(), "Asia/Kolkata", "yyyy-MM-dd")) throw new Error(h + " can't be a future date");   // 11.40 (the expected date is in the future)
     return d; };
   let r = -1;                                           // row index in "all" (editing), -1 = new entry
   if (b.row) {
@@ -1353,6 +1354,9 @@ function saveMis_(me, b) {
       throw new Error("This entry has moved in the sheet – press ⟳ Refresh and open it again");
   }
   const row = r >= 0 ? all[r].slice() : hdr.map(() => "");
+  const cSt = col("Status");   // 11.50: a Lost / Cancelled / Rejected case has nothing to fill (Suraj, 9 Dec)
+  if (r >= 0 && cSt >= 0 && /reject|cancel|lost|not interested/i.test(String(all[r][cSt])) && /reject|cancel|lost|not interested/i.test(String(e["Status"] == null ? all[r][cSt] : e["Status"])))
+    throw new Error("This case is " + all[r][cSt] + " – nothing to fill");
   MIS_HDR.forEach(h => {
     if (e[h] === undefined || h === "Sr No" || h === "Entered by" || h === "Last updated") return;
     const i = col(h); if (i < 0) return;
@@ -1376,6 +1380,26 @@ function saveMis_(me, b) {
   const at = r >= 0 ? r + 2 : lr + 1;
   sh.getRange(at, 1, 1, hdr.length).setValues([row]);
   return { saved: true, sr: cSr >= 0 ? row[cSr] : "", row: at };
+}
+// 11.50: Admin removes one disbursal case from the MIS tab (Suraj, 9 Dec). The row is checked by Sr No + customer first,
+// copied to "Removed MIS" with the time and who removed it, then deleted.
+function delMis_(me, row, sr, cust) {
+  if (!me || me.role !== "Admin") throw new Error("Only Admin can remove a disbursal case");
+  const M = misSheet_(), sh = M.sh, hdr = M.hdr, lc = hdr.length, col = h => hdr.findIndex(x => misKey_(x) === misKey_(h));
+  row = Number(row); if (!(row >= 2 && row <= sh.getLastRow())) throw new Error("This entry has moved in the sheet – press ⟳ Refresh and open it again");
+  const v = sh.getRange(row, 1, 1, lc).getValues()[0], cSr = col("Sr No"), cCu = col("Customer Name");
+  if ((cSr >= 0 && String(v[cSr]).trim() !== String(sr == null ? "" : sr).trim()) || (cCu >= 0 && String(v[cCu]).trim().toLowerCase() !== String(cust || "").trim().toLowerCase()))
+    throw new Error("This entry has moved in the sheet – press ⟳ Refresh and open it again");
+  const ss = SpreadsheetApp.getActiveSpreadsheet(); let rm = ss.getSheetByName("Removed MIS");
+  const want = hdr.concat(["Removed at", "Removed by"]);
+  if (!rm) { rm = ss.insertSheet("Removed MIS"); rm.getRange(1, 1, 1, want.length).setValues([want]); rm.setFrozenRows(1); }
+  else { const h = rm.getRange(1, 1, 1, Math.max(1, rm.getLastColumn())).getValues()[0].map(x => String(x).trim()); if (h.length < want.length || h[want.length - 1] !== "Removed by") {
+    if (rm.getMaxColumns && rm.getMaxColumns() < want.length) rm.insertColumnsAfter(rm.getMaxColumns(), want.length - rm.getMaxColumns());
+    rm.getRange(1, 1, 1, want.length).setValues([want]); } }
+  rm.appendRow(v.concat([now_(), me.name]));
+  sh.deleteRow(row);
+  audit_(me.name, me, "Disbursal case removed – MIS Sr " + (cSr >= 0 ? v[cSr] : row) + " " + (cCu >= 0 ? v[cCu] : ""));
+  return { saved: true };
 }
 function payoutReg_(me) {
   if (!me || me.role !== "Admin") return null;
